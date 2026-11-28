@@ -22,13 +22,13 @@ fn flush_interval_test() {
 }
 
 #[test]
-fn hidden_applications_test() {
+fn ignored_applications_test() {
     let mut d = TestDriver::new();
 
     const APP_ID: &str = "Terraria.bin.x86_64";
 
     d.mgr.set_config(Configuration {
-        hidden_applications: vec![APP_ID.into()],
+        ignored_applications: vec![APP_ID.into()],
         ..Default::default()
     });
 

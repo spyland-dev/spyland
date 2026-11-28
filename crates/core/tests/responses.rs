@@ -29,7 +29,7 @@ fn event_active_window_responses() {
     const HIDDEN_APP_ID: &str = "firefox";
 
     d.mgr.set_config(Configuration {
-        hidden_applications: vec![HIDDEN_APP_ID.into()],
+        ignored_applications: vec![HIDDEN_APP_ID.into()],
         ..Default::default()
     });
 

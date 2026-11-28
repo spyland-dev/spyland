@@ -110,10 +110,10 @@ pub struct Configuration {
     ///
     /// See about [time abstraction](Clock) and [flushing](SessionManager::flush).
     pub flush_interval: i64,
-    /// The list of hidden applications.
+    /// The list of ignored applications.
     ///
     /// [SessionManager] will ignore applications from this list.
-    pub hidden_applications: Vec<String>,
+    pub ignored_applications: Vec<String>,
     /// Minimal session duration.
     ///
     /// [Session]s that have less duration than this value will be filtered out.
@@ -126,7 +126,7 @@ impl Default for Configuration {
     fn default() -> Self {
         Configuration {
             flush_interval: 15,
-            hidden_applications: Vec::new(),
+            ignored_applications: Vec::new(),
             min_session_duration: 5,
         }
     }
@@ -176,7 +176,7 @@ impl<C: Clock> SessionManager<C> {
         match event {
             Event::ActiveWindowChanged(a) => {
                 if let Some(ref app_id) = a
-                    && self.config.hidden_applications.contains(app_id)
+                    && self.config.ignored_applications.contains(app_id)
                 {
                     return Response::Ignored;
                 }
