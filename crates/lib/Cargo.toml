@@ -8,7 +8,7 @@ default = ["db", "ipc", "path", "config"]
 db = ["dep:sqlx", "dep:spyland-core", "dep:anyhow"]
 ipc = ["dep:serde", "dep:serde_json", "dep:spyland-core", "dep:anyhow"]
 path = ["dep:anyhow"]
-config = ["dep:toml", "dep:anyhow"]
+config = ["dep:toml", "dep:anyhow", "dep:serde"]
 
 [dependencies]
 anyhow = { version = "1.0.102", optional = true }
