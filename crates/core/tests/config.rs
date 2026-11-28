@@ -1,8 +1,8 @@
 mod common;
 
 use common::TestDriver;
-use spyland_core::Event;
 use spyland_core::manager::Configuration;
+use spyland_core::{Event, State};
 
 #[test]
 fn flush_interval_test() {
@@ -37,7 +37,41 @@ fn ignored_applications_test() {
 
     d.flush();
 
-    assert_eq!(d.mgr.sessions().len(), 0);
+    let session = &d.mgr.sessions()[0];
+    assert_eq!(session.state, State::Idle);
+}
+
+#[test]
+fn ignored_application_bug_test() {
+    let mut d = TestDriver::new();
+
+    const APP_ID1: &str = "zen";
+    const APP_TIME1: i64 = 20;
+    const APP_ID2: &str = "Terraria.bin.x86_64";
+
+    d.mgr.set_config(Configuration {
+        ignored_applications: vec![APP_ID2.into()],
+        ..Default::default()
+    });
+
+    d.event(Event::ActiveWindowChanged(Some(APP_ID1.into())));
+    d.tick(APP_TIME1);
+
+    // Previously, the session created above was just keeping
+    // the duration expanding when the ignored applications were focused.
+
+    d.flush();
+
+    d.event(Event::ActiveWindowChanged(Some(APP_ID2.into())));
+    d.tick(999999);
+
+    d.flush();
+
+    let first = &d.mgr.sessions()[0];
+    assert_eq!(first.end, APP_TIME1);
+
+    let second = &d.mgr.sessions()[1];
+    assert_eq!(second.state, State::Idle);
 }
 
 #[test]

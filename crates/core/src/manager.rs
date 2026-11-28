@@ -114,6 +114,11 @@ pub struct Configuration {
     ///
     /// [SessionManager] will ignore applications from this list.
     pub ignored_applications: Vec<String>,
+    /// When the ignored application is focused, the [SessionManager] should either
+    /// just set the [idle state](State::Idle) or create a blank in the history.
+    ///
+    /// See [Self::ignored_applications].
+    pub ignore_application_idle_behavior: bool,
     /// Minimal session duration.
     ///
     /// [Session]s that have less duration than this value will be filtered out.
@@ -127,6 +132,7 @@ impl Default for Configuration {
         Configuration {
             flush_interval: 15,
             ignored_applications: Vec::new(),
+            ignore_application_idle_behavior: true,
             min_session_duration: 5,
         }
     }
@@ -178,6 +184,15 @@ impl<C: Clock> SessionManager<C> {
                 if let Some(ref app_id) = a
                     && self.config.ignored_applications.contains(app_id)
                 {
+                    self.current = match self.config.ignore_application_idle_behavior {
+                        true => Some(Session {
+                            start: now,
+                            end: now,
+                            state: State::Idle,
+                        }),
+                        false => None,
+                    };
+
                     return Response::Ignored;
                 }
 
