@@ -3,6 +3,10 @@ name = "spyland-core"
 version.workspace = true
 edition = "2024"
 
+description = "Session tracking engine for the spyland project."
+license = "GPL-3.0-or-later"
+repository = "https://github.com/spyland-dev/spyland"
+
 [features]
 serde = ["dep:serde"]
 
