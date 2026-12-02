@@ -5,11 +5,12 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use spyland_lib::config::{ConfigFile, ConfigSection};
 use std::fs;
 use tempfile::Builder;
+
+type Result = std::result::Result<(), Box<dyn std::error::Error>>;
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 #[serde(default)]
@@ -34,7 +35,7 @@ impl ConfigSection for TestBackendConfig {
 }
 
 #[test]
-fn test_config_get_section() -> Result<()> {
+fn test_config_get_section() -> Result {
     const CORE_FLUSH_INTERVAL: u64 = 30;
     const CORE_MIN_SESSION_DURATION: u64 = 10;
     const BACKEND_IDLE_TIMEOUT: u64 = 300;
@@ -80,7 +81,7 @@ idle_on_overview = {BACKEND_IDLE_ON_OVERVIEW}
 }
 
 #[test]
-fn test_config_get_missing_section() -> Result<()> {
+fn test_config_get_missing_section() -> Result {
     let temp_file = Builder::new().suffix(".toml").tempfile()?;
     let path = temp_file.path().to_path_buf();
 
@@ -95,7 +96,7 @@ fn test_config_get_missing_section() -> Result<()> {
 }
 
 #[test]
-fn test_config_set_section() -> Result<()> {
+fn test_config_set_section() -> Result {
     let temp_file = Builder::new().suffix(".toml").tempfile()?;
     let path = temp_file.path().to_path_buf();
 
@@ -132,7 +133,7 @@ fn test_config_set_section() -> Result<()> {
 }
 
 #[test]
-fn test_config_by_name() -> Result<()> {
+fn test_config_by_name() -> Result {
     let temp_file = Builder::new().suffix(".toml").tempfile()?;
     let path = temp_file.path().to_path_buf();
 

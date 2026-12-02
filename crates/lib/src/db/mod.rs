@@ -9,8 +9,9 @@
 
 pub use crate::db::sessql::SessionSql;
 use std::path::Path;
+#[cfg(feature = "path")]
+use thiserror::Error;
 
-use anyhow::Result;
 use sqlx::{
     SqlitePool, query, query_as,
     sqlite::{SqliteConnectOptions, SqliteQueryResult},
@@ -52,9 +53,31 @@ pub struct QueryFilter {
     pub sort_by_start: Option<SortOrder>,
 }
 
+type Result<T> = std::result::Result<T, sqlx::Error>;
+
 /// Useful wrapper to manage database.
 pub struct Db {
     pool: SqlitePool,
+}
+
+#[cfg(feature = "path")]
+#[derive(Error, Debug)]
+/// Errors returned when opening the database at its default path.
+pub enum OpenDefaultError {
+    #[error("{source}")]
+    /// The SQLite database could not be opened.
+    SqlxError {
+        /// The SQLx error that caused the failure.
+        #[from]
+        source: sqlx::Error,
+    },
+    #[error("failed to resolve path: '{source}'")]
+    /// The default database path could not be resolved or prepared.
+    PathResolvingError {
+        /// The path error that caused the failure.
+        #[from]
+        source: crate::path::PathError,
+    },
 }
 
 impl Db {
@@ -96,8 +119,8 @@ impl Db {
 
     #[cfg(feature = "path")]
     /// Opens database by [`crate::path::ensure_database_path`].
-    pub async fn open_default() -> Result<Self> {
-        Self::open(crate::path::ensure_database_path()?, false).await
+    pub async fn open_default() -> std::result::Result<Self, OpenDefaultError> {
+        Ok(Self::open(crate::path::ensure_database_path()?, false).await?)
     }
 
     /// Read-only opens database by its path.
@@ -160,9 +183,9 @@ impl Db {
 
     /// Returns all elements from the table.
     pub async fn query_all(&self) -> Result<Vec<SessionSql>> {
-        Ok(query_as!(SessionSql, "SELECT * FROM sessions")
+        query_as!(SessionSql, "SELECT * FROM sessions")
             .fetch_all(&self.pool)
-            .await?)
+            .await
     }
 
     /// Returns all elements from the table that intersect with the specified range.
@@ -208,7 +231,7 @@ impl Db {
             None => None,
         };
 
-        Ok(query_as!(
+        query_as!(
             SessionSql,
             r#"
             SELECT start, end, is_active, app_id, workspace
@@ -231,7 +254,7 @@ impl Db {
             filter.offset
         )
         .fetch_all(&self.pool)
-        .await?)
+        .await
     }
 
     /// Updates a session entry by its row ID.
@@ -285,7 +308,7 @@ impl Db {
     /// # Example
     /// ```ignore
     /// # #[tokio::main]
-    /// # async fn main() -> anyhow::Result<()> {
+    /// # async fn main() -> sqlx::Result<()> {
     /// # let db = Db::open("/path/to/database.sqlite", true).await?;
     /// # db.create().await?;
     /// # let session = /* ... */;

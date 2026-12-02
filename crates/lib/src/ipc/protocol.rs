@@ -7,10 +7,10 @@
 
 //! Module that defines IPC protocol guidelines.
 
+use super::Result;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 
-use anyhow::Result;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 /// A protocol version.

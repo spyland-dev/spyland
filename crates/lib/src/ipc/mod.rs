@@ -7,16 +7,45 @@
 
 //! Module to communicate with spyland daemon.
 
+use self::protocol::{Request, Response};
 use std::{
     os::unix::net::{UnixListener, UnixStream},
     path::PathBuf,
 };
-
-use anyhow::Result;
-
-use self::protocol::{Request, Response};
+use thiserror::Error;
 
 pub mod protocol;
+
+#[derive(Error, Debug)]
+/// Errors returned by IPC clients, servers, and protocol operations.
+pub enum IpcError {
+    #[error("{source}")]
+    /// An underlying Unix socket I/O operation failed.
+    IoOperationFailed {
+        /// The I/O error that caused the failure.
+        #[from]
+        source: std::io::Error,
+    },
+
+    #[error("serde_json returned an error: '{source}'")]
+    /// A protocol message could not be serialized or deserialized as JSON.
+    SerdeJsonError {
+        /// The JSON error that caused the failure.
+        #[from]
+        source: serde_json::Error,
+    },
+
+    #[cfg(feature = "path")]
+    #[error("failed to resolve path: '{source}'")]
+    /// The default socket path could not be resolved or prepared.
+    PathResolvingError {
+        /// The path error that caused the failure.
+        #[from]
+        source: crate::path::PathError,
+    },
+}
+
+type Result<T> = std::result::Result<T, IpcError>;
 
 /// Simple IPC server.
 /// [Accepts](`Self::accept`) [`IpcConnection`]s
