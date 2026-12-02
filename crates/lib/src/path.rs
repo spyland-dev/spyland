@@ -35,7 +35,7 @@ pub enum PathError {
 
 type Result = std::result::Result<PathBuf, PathError>;
 
-/// Returns the path to the spyland database:
+/// Returns the path to the spyland database.
 ///
 /// Available pathes:
 /// - `$SPYLAND_DATABASE`
@@ -153,7 +153,7 @@ pub fn get_config_path() -> Result {
 ///
 /// Available pathes:
 /// - `$SPYLAND_CONFIG`
-/// - `/etc/spyland.toml`
+/// - `/etc/spyland.toml` (never creates)
 /// - `$XDG_CONFIG_HOME/spyland/config.toml`
 /// - `$HOME/.config/spyland/config.toml`
 pub fn ensure_config_path() -> Result {

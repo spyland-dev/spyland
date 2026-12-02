@@ -88,7 +88,7 @@ impl Db {
         })
     }
 
-    /// Creates [Db] from the [SqlitePool].
+    /// Creates [`Db`] from the [`SqlitePool`].
     pub async fn from_pool(pool: SqlitePool) -> Self {
         Self { pool }
     }

@@ -71,8 +71,9 @@ pub enum ServerError {
 /// Low-level function, used to send `serializable` to `stream`.
 ///
 /// # Arguments
-/// * `stream` --- stream to send
-/// * `serializable` --- data for send
+///
+/// - `stream` --- stream to send
+/// - `serializable` --- data for send
 pub fn send<T: Serialize>(mut stream: &UnixStream, serializable: T) -> Result<()> {
     let json = serde_json::to_string(&serializable)?;
     writeln!(stream, "{json}")?;
@@ -82,7 +83,7 @@ pub fn send<T: Serialize>(mut stream: &UnixStream, serializable: T) -> Result<()
 /// Low-level function, used to read `T` from the `stream`.
 ///
 /// # Arguments
-/// * `stream` --- stream to read
+/// - `stream` --- stream to read
 pub fn read<T: DeserializeOwned>(stream: &UnixStream) -> Result<T> {
     let mut json = String::new();
     let reader = BufReader::new(stream);

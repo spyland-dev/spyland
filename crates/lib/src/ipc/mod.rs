@@ -65,6 +65,11 @@ impl IpcServer {
     #[cfg(feature = "path")]
     /// Creates new instance of [`IpcServer`].
     /// Uses [`crate::path::ensure_socket_path`] to get path.
+    ///
+    /// <div class="warning">
+    /// If the socket already exists, it will be removed!
+    /// Use carefully so as not to interfere with the running daemon.
+    /// </div>
     pub fn open_default() -> Result<Self> {
         Self::new(crate::path::ensure_socket_path()?)
     }
@@ -73,7 +78,7 @@ impl IpcServer {
     ///
     /// <div class="warning">That will block this thread until socket gets a client!</div>
     ///
-    /// See [`UnixListener::accept`]
+    /// See [`UnixListener::accept`].
     pub fn accept(&mut self) -> Result<IpcConnection> {
         let (stream, _addr) = self.listener.accept()?;
 
@@ -92,7 +97,7 @@ impl IpcConnection {
         protocol::send(&self.stream, response)
     }
 
-    /// Reads a [`Request`] to the stream.
+    /// Reads a [`Request`] from the stream.
     pub fn read(&self) -> Result<Request> {
         protocol::read(&self.stream)
     }
@@ -146,6 +151,20 @@ impl IpcClient {
     }
 
     /// Tries to ping server.
+    ///
+    /// # Example
+    /// ```ignore
+    /// #use spyland_lib::ipc::IpcError;
+    /// #fn main() -> Result<(), IpcError> {
+    /// let client = IpcClient::new();
+    ///
+    /// if let Ok(true) = client.ping() {
+    ///     println!("Server pings successfully.");
+    /// } else {
+    ///     println!("Some error has occurred.");
+    /// }
+    /// #}
+    /// ```
     pub fn ping(&mut self) -> Result<bool> {
         let response = self.send_with_response(Request::Ping)?;
 
