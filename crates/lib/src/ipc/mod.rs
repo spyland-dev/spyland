@@ -56,6 +56,9 @@ pub struct IpcServer {
 
 impl IpcServer {
     /// Creates new instance of [`IpcServer`]. Binds `path` as a socket.
+    ///
+    /// # Errors
+    /// May return [`IpcError::IoOperationFailed`] if socket binding fails.
     pub fn new(path: PathBuf) -> Result<Self> {
         let listener = UnixListener::bind(path)?;
 
@@ -70,6 +73,11 @@ impl IpcServer {
     /// If the socket already exists, it will be removed!
     /// Use carefully so as not to interfere with the running daemon.
     /// </div>
+    ///
+    /// # Errors
+    ///
+    /// May return [`IpcError::IoOperationFailed`] if socket binding fails or
+    /// [`IpcError::PathResolvingError`] if [`crate::path::ensure_socket_path`] fails.
     pub fn open_default() -> Result<Self> {
         Self::new(crate::path::ensure_socket_path()?)
     }
@@ -79,6 +87,9 @@ impl IpcServer {
     /// <div class="warning">That will block this thread until socket gets a client!</div>
     ///
     /// See [`UnixListener::accept`].
+    ///
+    /// # Errors
+    /// May return [`IpcError::IoOperationFailed`] if accepting the connection will fail.
     pub fn accept(&mut self) -> Result<IpcConnection> {
         let (stream, _addr) = self.listener.accept()?;
 
@@ -93,11 +104,22 @@ pub struct IpcConnection {
 
 impl IpcConnection {
     /// Sends a [`Response`] to the stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either [`serde_json`] serializing ([`crate::ipc::IpcError::SerdeJsonError`])
+    /// or writing into the stream ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn send(&self, response: Response) -> Result<()> {
         protocol::send(&self.stream, response)
     }
 
     /// Reads a [`Request`] from the stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either [`serde_json`] deserializing
+    /// ([`crate::ipc::IpcError::SerdeJsonError`]) or reading from the stream
+    /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn read(&self) -> Result<Request> {
         protocol::read(&self.stream)
     }
@@ -116,6 +138,9 @@ pub struct IpcClient {
 
 impl IpcClient {
     /// Creates new instance of [`IpcClient`]. Connects to socket by path `path`.
+    ///
+    /// # Errors
+    /// May return [`IpcError::IoOperationFailed`] if connecting to the socket failed.
     pub fn new(path: PathBuf) -> Result<Self> {
         Ok(Self {
             stream: UnixStream::connect(path)?,
@@ -125,6 +150,11 @@ impl IpcClient {
     #[cfg(feature = "path")]
     /// Creates new instance of [`IpcClient`].
     /// Connects to socket by path from [`crate::path::get_socket_path`].
+    ///
+    /// # Errors
+    ///
+    /// May return [`IpcError::IoOperationFailed`] if connecting to the socket or
+    /// [`IpcError::PathResolvingError`] if [`crate::path::ensure_socket_path`] fails.
     pub fn open_default() -> Result<Self> {
         Self::new(crate::path::get_socket_path()?)
     }
@@ -135,16 +165,33 @@ impl IpcClient {
     }
 
     /// Sends a [`Request`] to the stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either [`serde_json`] serializing ([`crate::ipc::IpcError::SerdeJsonError`])
+    /// or writing into the stream ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn send(&mut self, request: Request) -> Result<()> {
         protocol::send(&self.stream, request)
     }
 
     /// Reads a [`Response`] to the stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either [`serde_json`] deserializing
+    /// ([`crate::ipc::IpcError::SerdeJsonError`]) or reading from the stream
+    /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn read(&mut self) -> Result<Response> {
         protocol::read(&self.stream)
     }
 
     /// Sends a [`Request`], and waiting for [`Response`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either [`serde_json`] is serializing/deserializing
+    /// ([`crate::ipc::IpcError::SerdeJsonError`]) or writing to/reading from the stream
+    /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn send_with_response(&mut self, request: Request) -> Result<Response> {
         self.send(request)?;
         self.read()
@@ -165,6 +212,12 @@ impl IpcClient {
     /// }
     /// #}
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either [`serde_json`] is serializing/deserializing
+    /// ([`crate::ipc::IpcError::SerdeJsonError`]) or writing to/reading from the stream
+    /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn ping(&mut self) -> Result<bool> {
         let response = self.send_with_response(Request::Ping)?;
 

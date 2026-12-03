@@ -74,6 +74,11 @@ pub enum ServerError {
 ///
 /// - `stream` --- stream to send
 /// - `serializable` --- data for send
+///
+/// # Errors
+///
+/// Returns an error if either [`serde_json`] serializing ([`crate::ipc::IpcError::SerdeJsonError`])
+/// or writing into the stream ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
 pub fn send<T: Serialize>(mut stream: &UnixStream, serializable: T) -> Result<()> {
     let json = serde_json::to_string(&serializable)?;
     writeln!(stream, "{json}")?;
@@ -84,6 +89,12 @@ pub fn send<T: Serialize>(mut stream: &UnixStream, serializable: T) -> Result<()
 ///
 /// # Arguments
 /// - `stream` --- stream to read
+///
+/// # Errors
+///
+/// Returns an error if either [`serde_json`] deserializing
+/// ([`crate::ipc::IpcError::SerdeJsonError`]) or reading from the stream
+/// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
 pub fn read<T: DeserializeOwned>(stream: &UnixStream) -> Result<T> {
     let mut json = String::new();
     let reader = BufReader::new(stream);

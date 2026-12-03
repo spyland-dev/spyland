@@ -41,6 +41,9 @@ type Result = std::result::Result<PathBuf, PathError>;
 /// - `$SPYLAND_DATABASE`
 /// - `$XDG_STATE_HOME/spyland/sessions.sqlite`
 /// - `$HOME/.local/state/spyland/sessions.sqlite`.
+///
+/// # Errors
+/// Returns [`PathError::NoEnvVariables`] if all environment variables fail to lookup.
 pub fn get_database_path() -> Result {
     let path = match env::var("SPYLAND_DATABASE") {
         Ok(file) => PathBuf::from(file),
@@ -67,6 +70,12 @@ pub fn get_database_path() -> Result {
 /// <div class="warning">
 /// But it doesn't make sure the file exists, because sqlite will automatically create the file if it needs to.
 /// </div>
+///
+/// # Errors
+///
+/// Returns [`PathError::NoEnvVariables`] if all environment variables fail to lookup (same
+/// behavior as the [`get_database_path`]). It tries to create a parent directory if it doesn't
+/// exist, and if it fails, then return [`PathError::IoOperationFailed`].
 pub fn ensure_database_path() -> Result {
     let path = get_database_path()?;
 
@@ -84,6 +93,9 @@ pub fn ensure_database_path() -> Result {
 /// Available pathes:
 /// - `$SPYLAND_SOCKET`
 /// - `$XDG_RUNTIME_DIR/spyland.sock`
+///
+/// # Errors
+/// Returns [`PathError::NoEnvVariables`] if all environment variables fail to lookup.
 pub fn get_socket_path() -> Result {
     let path = match env::var("SPYLAND_SOCKET") {
         Ok(file) => PathBuf::from(file),
@@ -103,6 +115,13 @@ pub fn get_socket_path() -> Result {
 /// If the socket already exists, it will be removed!
 /// Use carefully so as not to interfere with the running daemon.
 /// </div>
+///
+/// # Errors
+///
+/// Returns [`PathError::NoEnvVariables`] if all environment variables fail to lookup (same
+/// behavior as the [`get_socket_path`]). It tries to create a parent directory if it doesn't exist
+/// and tries to remove the socket if it already exists, and if anything above fails,
+/// then returns [`PathError::IoOperationFailed`].
 pub fn ensure_socket_path() -> Result {
     let path = get_socket_path()?;
 
@@ -126,6 +145,11 @@ pub fn ensure_socket_path() -> Result {
 /// - `/etc/spyland.toml`
 /// - `$XDG_CONFIG_HOME/spyland/config.toml`
 /// - `$HOME/.config/spyland/config.toml`
+///
+/// # Errors
+///
+/// Returns [`PathError::NoEnvVariables`] if system path (`/etc/spyland.toml`) do not exist and
+/// all environment variables fail to lookup.
 pub fn get_config_path() -> Result {
     let config_file = match env::var("SPYLAND_CONFIG") {
         Ok(file) => PathBuf::from(file),
@@ -156,6 +180,13 @@ pub fn get_config_path() -> Result {
 /// - `/etc/spyland.toml` (never creates)
 /// - `$XDG_CONFIG_HOME/spyland/config.toml`
 /// - `$HOME/.config/spyland/config.toml`
+///
+/// # Errors
+///
+/// Returns [`PathError::NoEnvVariables`] if system path (`/etc/spyland.toml`) do not exist and
+/// all environment variables fail to lookup. It tries to create a parent directory if it doesn't
+/// exist and tries to create a configuration file, and if anything above fails,
+/// then returns [`PathError::IoOperationFailed`].
 pub fn ensure_config_path() -> Result {
     let path = get_config_path()?;
 

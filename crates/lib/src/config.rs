@@ -82,6 +82,11 @@ impl ConfigFile {
     ///
     /// # Arguments
     /// - `path` --- target config path
+    ///
+    /// # Errors
+    ///
+    /// A [`ConfigError::IoOperationFailed`] is returned when reading a file fails. When it fails
+    /// to deserialize, it returns [`ConfigError::TomlDeserializationError`].
     pub fn new(path: PathBuf) -> Result<Self> {
         let value = toml::from_str(&fs::read_to_string(&path)?)?;
         Ok(Self { path, value })
@@ -89,11 +94,22 @@ impl ConfigFile {
 
     #[cfg(feature = "path")]
     /// Opens the config file by using [`crate::path::ensure_config_path`].
+    ///
+    /// # Errors
+    ///
+    /// A [`ConfigError::IoOperationFailed`] is returned when reading a file fails. When it fails
+    /// to deserialize, it returns [`ConfigError::TomlDeserializationError`]. It may return
+    /// [`ConfigError::PathResolvingError`] if [`crate::path::ensure_config_path`] fails.
     pub fn open_default() -> Result<Self> {
         Self::new(crate::path::ensure_config_path()?)
     }
 
     /// Updates the current value by reading the config file.
+    ///
+    /// # Errors
+    ///
+    /// A [`ConfigError::IoOperationFailed`] is returned when reading a file fails. When it fails
+    /// to deserialize, it returns [`ConfigError::TomlDeserializationError`].
     pub fn load(&mut self) -> Result<()> {
         self.value = toml::from_str(&fs::read_to_string(&self.path)?)?;
 
@@ -101,6 +117,11 @@ impl ConfigFile {
     }
 
     /// Saves the current value into the config file.
+    ///
+    /// # Errors
+    ///
+    /// A [`ConfigError::IoOperationFailed`] is returned when writing in a file fails. When it fails
+    /// to serialize, it returns [`ConfigError::TomlSerializationError`].
     pub fn save(&self) -> Result<()> {
         fs::write(&self.path, toml::to_string(&self.value)?)?;
 
@@ -109,6 +130,11 @@ impl ConfigFile {
 
     /// Gets the section by its name from a config. If possible, prefer implementing [`ConfigSection`]
     /// on your type and using [`Self::get_section`].
+    ///
+    /// # Errors
+    ///
+    /// If deserializing the [value](toml::value::Value) into the `T` fails,
+    /// then it returns [`ConfigError::TomlDeserializationError`].
     pub fn get_section_by_name<T>(&self, name: &str) -> Result<T>
     where
         T: DeserializeOwned + Default,
@@ -126,6 +152,11 @@ impl ConfigFile {
     }
 
     /// Gets the [section](ConfigSection) from a config.
+    ///
+    /// # Errors
+    ///
+    /// If deserializing the [value](toml::value::Value) into the `T` fails,
+    /// then it returns [`ConfigError::TomlDeserializationError`].
     pub fn get_section<T>(&self) -> Result<T>
     where
         T: ConfigSection,
@@ -135,6 +166,11 @@ impl ConfigFile {
 
     /// Overwrites the section by its name with the one you provide. If possible, prefer
     /// implementing [`ConfigSection`] on your type and using [`Self::set_section`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::ValueTypeWrongAssuming`] if the section `name` is not a table. If
+    /// the `T` section fails to serialize, the function returns [`ConfigError::TomlSerializationError`].
     pub fn set_section_by_name<T>(&mut self, name: &str, section: T) -> Result<()>
     where
         T: Serialize,
@@ -168,6 +204,11 @@ impl ConfigFile {
     }
 
     /// Overwrites the [section](ConfigSection) with the one you provide.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::ValueTypeWrongAssuming`] if the section `name` is not a table. If
+    /// the `T` section fails to serialize, the function returns [`ConfigError::TomlSerializationError`].
     pub fn set_section<T>(&mut self, section: T) -> Result<()>
     where
         T: ConfigSection,

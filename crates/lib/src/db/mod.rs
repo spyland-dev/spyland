@@ -119,6 +119,12 @@ impl Db {
 
     #[cfg(feature = "path")]
     /// Opens database by [`crate::path::ensure_database_path`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an exclusive [`OpenDefaultError`] type that can mean either an error
+    /// at the SQLx side ([`OpenDefaultError::SqlxError`]) or at path resolving
+    /// ([`OpenDefaultError::PathResolvingError`]).
     pub async fn open_default() -> std::result::Result<Self, OpenDefaultError> {
         Ok(Self::open(crate::path::ensure_database_path()?, false).await?)
     }
