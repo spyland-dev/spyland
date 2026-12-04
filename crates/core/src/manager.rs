@@ -121,7 +121,7 @@ pub struct Configuration {
     pub ignore_application_idle_behavior: bool,
     /// Minimal session duration.
     ///
-    /// [Session]s that have less duration than this value will be filtered out.
+    /// [Session]s that have less or equal duration than this value will be filtered out.
     ///
     /// See [time abstraction](Clock).
     pub min_session_duration: i64,
