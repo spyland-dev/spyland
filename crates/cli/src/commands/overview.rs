@@ -330,7 +330,14 @@ pub fn overview(
 
 
             View(flex_grow: 1.0) {
-                View(flex_direction: FlexDirection::Column) {
+                View(
+                    flex_direction: FlexDirection::Column,
+                    display: if time_data.entries.is_empty() {
+                        Display::None
+                    } else {
+                        Display::Flex
+                    }
+                ) {
                     Text(content: "Most used applications:")
                     #(
                         time_data.entries
@@ -370,7 +377,16 @@ pub fn overview(
                     )
                 }
 
-                View(flex_direction: FlexDirection::Column, flex_grow: 1.0, align_items: AlignItems::End) {
+                View(
+                    flex_direction: FlexDirection::Column,
+                    flex_grow: 1.0,
+                    align_items: AlignItems::End,
+                    display: if time_data.groups_time.is_empty() {
+                        Display::None
+                    } else {
+                        Display::Flex
+                    },
+                ) {
                     Text(content: "Top groups time:")
                     #(
                         time_data.groups_time
