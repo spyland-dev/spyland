@@ -33,13 +33,19 @@ pub enum SortOrder {
 
 /// A filter structure to customize database queries for sessions.
 ///
-/// Contains options to filter by time range, limit the number of returned entries,
+/// Contains options to filter by overlapping time range, limit the number of returned entries,
 /// paginate results using an offset, and specify the sorting order.
 #[derive(Debug, Clone, Default)]
 pub struct QueryFilter {
-    /// Lower bound of the time range (inclusive), represented as a Unix timestamp.
+    /// Inclusive lower bound of the time range, represented as a Unix timestamp.
+    ///
+    /// A session matches when its end is at or after this timestamp. Returned session
+    /// timestamps are not clipped to the requested range.
     pub from: Option<i64>,
-    /// Upper bound of the time range (inclusive), represented as a Unix timestamp.
+    /// Inclusive upper bound of the time range, represented as a Unix timestamp.
+    ///
+    /// A session matches when its start is at or before this timestamp. Returned session
+    /// timestamps are not clipped to the requested range.
     pub to: Option<i64>,
 
     /// Maximum number of sessions to return.
@@ -196,9 +202,12 @@ impl Db {
 
     /// Returns all elements from the table that intersect with the specified range.
     ///
+    /// Returned sessions retain their original start and end timestamps; they are not clipped
+    /// to the requested range.
+    ///
     /// # Arguments
-    /// * `from` --- lower bound of the start time (inclusive)
-    /// * `to` --- upper bound of the end time (inclusive)
+    /// * `from` --- inclusive lower bound of the range
+    /// * `to` --- inclusive upper bound of the range
     pub async fn query_range(&self, from: i64, to: i64) -> Result<Vec<SessionSql>> {
         self.query_filtered(QueryFilter {
             from: Some(from),
@@ -242,8 +251,9 @@ impl Db {
             r#"
             SELECT start, end, is_active, app_id, workspace
             FROM sessions
-            WHERE (?1 IS NULL OR start >= ?1)
-              AND (?2 IS NULL OR end <= ?2)
+            WHERE (?1 IS NULL OR end >= ?1)
+              AND (?2 IS NULL OR start <= ?2)
+              AND (?1 IS NULL OR ?2 IS NULL OR ?1 <= ?2)
             ORDER BY
               CASE WHEN ?3 = 'duration_asc' THEN (end - start) END ASC,
               CASE WHEN ?3 = 'duration_desc' THEN (end - start) END DESC,

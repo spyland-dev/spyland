@@ -239,17 +239,42 @@ async fn query_filtered_test(pool: SqlitePool) {
     db.insert(s2.into()).await.unwrap();
     db.insert(s3.into()).await.unwrap();
 
-    // 1. Test from/to filter
+    // 1. Test sessions that overlap the query range, including sessions that cross either edge.
     let results = db
         .query_filtered(QueryFilter {
-            from: Some(15),
-            to: Some(33),
+            from: Some(12),
+            to: Some(34),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(results.len(), 3);
+    assert_eq!(results[0].app_id, Some(S1_APP_ID.into()));
+    assert_eq!(results[1].app_id, Some(S2_APP_ID.into()));
+    assert_eq!(results[2].app_id, Some(S3_APP_ID.into()));
+
+    // A session that contains the entire requested range also intersects it.
+    let results = db
+        .query_filtered(QueryFilter {
+            from: Some(12),
+            to: Some(14),
             ..Default::default()
         })
         .await
         .unwrap();
     assert_eq!(results.len(), 1);
-    assert_eq!(results[0].app_id, Some(S3_APP_ID.into()));
+    assert_eq!(results[0].app_id, Some(S1_APP_ID.into()));
+
+    // An inverted range is empty, even if a session spans both bounds.
+    let results = db
+        .query_filtered(QueryFilter {
+            from: Some(14),
+            to: Some(12),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(results.is_empty());
 
     // 2. Test sort_by_duration ascending
     let results = db
@@ -298,7 +323,7 @@ async fn query_filtered_test(pool: SqlitePool) {
     assert_eq!(results[1].app_id, Some(S2_APP_ID.into()));
 
     // 6. Test query_range helper
-    let results = db.query_range(15, 33).await.unwrap();
+    let results = db.query_range(12, 14).await.unwrap();
     assert_eq!(results.len(), 1);
-    assert_eq!(results[0].app_id, Some(S3_APP_ID.into()));
+    assert_eq!(results[0].app_id, Some(S1_APP_ID.into()));
 }
