@@ -70,6 +70,13 @@ impl From<Session> for SessionSql {
 }
 
 impl From<SessionSql> for Session {
+    /// Converts [`SessionSql`] to [Session].
+    ///
+    /// # Panics
+    ///
+    /// This function may panic if the [`SessionSql::is_active`] field is `true` but it is missing
+    /// [`SessionSql::app_id`]. However, this does not apply to [`SessionSql::workspace`] because it
+    /// is [`Option<i32>`] in the regular [State].
     fn from(value: SessionSql) -> Self {
         if value.is_active {
             Self {
