@@ -163,8 +163,8 @@ pub fn overview(
     let expected_elements = match time_division {
         Daily => 7,
         Weekly => 4,
-        Monthly => 12,
-    } + dtd_hmap.len();
+        Monthly => 12 + dtd_hmap.len(), // needed because of some dumb reason i cant even understand
+    };
 
     let dtd_vec = dtd_hmap
         .into_iter()
