@@ -5,7 +5,21 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-//! Module that defines IPC protocol guidelines.
+//! This module defines IPC protocol guidelines for communication using spyland socket.
+//!
+//! # How communication works
+//!
+//! The [daemon](super::IpcServer) binds a Unix socket (usually at something like
+//! `/run/user/1000/spyland.sock`). Then the [client](super::IpcClient) is connecting to
+//! that socket. Daemon [accepts](super::IpcServer::accept) and receives an
+//! [connection](super::IpcConnection).
+//!
+//! They are messaging each other via [Request]s (by the client) and [Response]s (by the server),
+//! [serializing it in JSON](serde_json) within a single line.
+//! Each new line represents another message.
+//!
+//! The connection is one-sided. Only the client can start an IPC conversation by sending the
+//! message first. The server can only [respond](Response).
 
 use super::Result;
 use std::io::{BufRead, Read, Write};

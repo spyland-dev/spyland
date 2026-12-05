@@ -5,7 +5,23 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-//! Module to communicate with spyland daemon.
+//! Module for communication between server (daemon) and clients (backends).
+//!
+//! Also, see protocol guidelines in the [`protocol`] module.
+//!
+//! # For clients
+//!
+//! To connect to the daemon, you should create an [IpcClient] instance (most conveniently via
+//! [`IpcClient::open_default`] if you enabled the `path` feature). Next, you need to handshake with
+//! the daemon using [`IpcClient::send`] with [`Request::Handshake`]. Only after a handshake, as a
+//! backend, can you send [events](spyland_core::Event).
+//!
+//! At this moment there is no point in connecting to the daemon if you are not a backend.
+//!
+//! # For server
+//!
+//! Bind a new socket using [IpcServer]. Now you, as a daemon, need to [accept](IpcServer::accept)
+//! [connections](IpcConnection), and next listen for those [IpcConnection]s.
 
 use self::protocol::{Request, Response};
 use std::{
@@ -49,7 +65,7 @@ pub enum IpcError {
 type Result<T> = std::result::Result<T, IpcError>;
 
 /// Simple IPC server.
-/// [Accepts](`Self::accept`) [`IpcConnection`]s
+/// [Accepts](`Self::accept`) [`IpcConnection`]s.
 /// Should only be using in the daemon.
 pub struct IpcServer {
     listener: UnixListener,
