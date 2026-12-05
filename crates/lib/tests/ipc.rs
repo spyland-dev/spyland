@@ -2,6 +2,8 @@ use spyland_lib::ipc::{
     IpcClient, IpcConnection, IpcServer,
     protocol::{Request, Response},
 };
+use std::io::Write;
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -33,7 +35,7 @@ where
 fn test_client_server_ping() {
     let path = temp_socket_path();
 
-    let server_handle = spawn_server(path.clone(), |connection| {
+    let server_handle = spawn_server(path.clone(), |mut connection| {
         let request = connection.read().expect("Failed to read from client");
         assert_eq!(request, Request::Ping, "Expected Ping request");
 
@@ -57,10 +59,33 @@ fn test_client_server_ping() {
 }
 
 #[test]
+fn test_buffered_multiple_messages() {
+    let path = temp_socket_path();
+    let mut server = IpcServer::new(path.clone()).expect("Failed to create server");
+
+    let server_handle = thread::spawn(move || {
+        let mut connection = server.accept().expect("Failed to accept connection");
+        for _ in 0..2 {
+            assert_eq!(
+                connection.read().expect("Failed to read request"),
+                Request::Ping
+            );
+        }
+    });
+
+    let mut client = UnixStream::connect(path).expect("Failed to connect client");
+    client
+        .write_all(b"\"Ping\"\n\"Ping\"\n")
+        .expect("Failed to write pipelined requests");
+
+    server_handle.join().expect("Server thread panicked");
+}
+
+#[test]
 fn test_multiple_messages() {
     let path = temp_socket_path();
 
-    let server_handle = spawn_server(path.clone(), |connection| {
+    let server_handle = spawn_server(path.clone(), |mut connection| {
         for i in 0..3 {
             let request = connection
                 .read()
@@ -107,7 +132,7 @@ fn test_multiple_sequential_clients() {
         let mut server = IpcServer::new(server_path).expect("Failed to create server");
 
         for _ in 0..3 {
-            let connection = server.accept().expect("Failed to accept connection");
+            let mut connection = server.accept().expect("Failed to accept connection");
             let request = connection.read().expect("Failed to read request");
             assert_eq!(request, Request::Ping);
 
@@ -151,7 +176,7 @@ fn test_multiple_parallel_clients() {
         let mut server = IpcServer::new(server_path).expect("Failed to create server");
 
         for _ in 0..num_clients {
-            let connection = server.accept().expect("Failed to accept connection");
+            let mut connection = server.accept().expect("Failed to accept connection");
             let request = connection.read().expect("Failed to read request");
             assert_eq!(request, Request::Ping);
 
@@ -209,7 +234,7 @@ fn test_multiple_clients_different_message_patterns() {
         let mut server = IpcServer::new(server_path).expect("Failed to create server");
 
         for client_idx in 0..2 {
-            let connection = server.accept().expect("Failed to accept connection");
+            let mut connection = server.accept().expect("Failed to accept connection");
 
             let messages_count = if client_idx == 0 { 2 } else { 4 };
 
@@ -284,7 +309,7 @@ fn test_connection_isolation() {
         let mut server = IpcServer::new(server_path).expect("Failed to create server");
 
         for conn_idx in 0..3 {
-            let connection = server.accept().expect("Failed to accept connection");
+            let mut connection = server.accept().expect("Failed to accept connection");
 
             let conn_num = conn_idx;
             let request = connection

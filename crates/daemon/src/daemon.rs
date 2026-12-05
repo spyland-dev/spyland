@@ -113,7 +113,7 @@ impl<C: Clock + Send + 'static> Daemon<C> {
         }
     }
 
-    fn connection_handler(conn: IpcConnection, session_manager: Arc<Mutex<SessionManager<C>>>) {
+    fn connection_handler(mut conn: IpcConnection, session_manager: Arc<Mutex<SessionManager<C>>>) {
         use spyland_lib::ipc::protocol::ServerError;
 
         let mut registered: Option<bool> = None;

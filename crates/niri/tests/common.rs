@@ -124,7 +124,7 @@ impl TestDriver {
         .expect("Failed to initialize backend");
         thread::spawn(move || backend.run());
 
-        let connection = ipc_server.accept().expect("Failed to establish connection");
+        let mut connection = ipc_server.accept().expect("Failed to establish connection");
 
         let request = connection.read().expect("Failed to read request");
 
@@ -198,7 +198,7 @@ impl TestDriver {
         (id, app_id)
     }
 
-    pub fn assert_event(&self, event: CoreEvent) {
+    pub fn assert_event(&mut self, event: CoreEvent) {
         assert_eq!(
             protocol::Request::Event(event),
             self.connection.read().expect("Failed to read response")

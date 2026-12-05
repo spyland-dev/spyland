@@ -19,7 +19,7 @@ fn window_test() {
 
 #[test]
 fn workspace_test() {
-    let d = TestDriver::new();
+    let mut d = TestDriver::new();
 
     const WORKSPACE_ID: u64 = 0;
 

@@ -9,6 +9,7 @@
 
 use self::protocol::{Request, Response};
 use std::{
+    io::BufReader,
     os::unix::net::{UnixListener, UnixStream},
     path::PathBuf,
 };
@@ -93,13 +94,15 @@ impl IpcServer {
     pub fn accept(&mut self) -> Result<IpcConnection> {
         let (stream, _addr) = self.listener.accept()?;
 
-        Ok(IpcConnection { stream })
+        Ok(IpcConnection {
+            reader: BufReader::new(stream),
+        })
     }
 }
 
 /// A connection to the [`IpcServer`].
 pub struct IpcConnection {
-    stream: UnixStream,
+    reader: BufReader<UnixStream>,
 }
 
 impl IpcConnection {
@@ -110,7 +113,7 @@ impl IpcConnection {
     /// Returns an error if either [`serde_json`] serializing ([`crate::ipc::IpcError::SerdeJsonError`])
     /// or writing into the stream ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn send(&self, response: Response) -> Result<()> {
-        protocol::send(&self.stream, response)
+        protocol::send(self.reader.get_ref(), response)
     }
 
     /// Reads a [`Request`] from the stream.
@@ -120,20 +123,20 @@ impl IpcConnection {
     /// Returns an error if either [`serde_json`] deserializing
     /// ([`crate::ipc::IpcError::SerdeJsonError`]) or reading from the stream
     /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
-    pub fn read(&self) -> Result<Request> {
-        protocol::read(&self.stream)
+    pub fn read(&mut self) -> Result<Request> {
+        protocol::read(&mut self.reader)
     }
 
     /// Returns [`UnixStream`] of this client.
     pub fn stream(&self) -> &UnixStream {
-        &self.stream
+        self.reader.get_ref()
     }
 }
 
 /// Simple IPC client.
 /// [Sends](IpcClient::send) [`Request`]s, [Reads](IpcClient::read) [`Response`]s.
 pub struct IpcClient {
-    stream: UnixStream,
+    reader: BufReader<UnixStream>,
 }
 
 impl IpcClient {
@@ -143,7 +146,7 @@ impl IpcClient {
     /// May return [`IpcError::IoOperationFailed`] if connecting to the socket failed.
     pub fn new(path: PathBuf) -> Result<Self> {
         Ok(Self {
-            stream: UnixStream::connect(path)?,
+            reader: BufReader::new(UnixStream::connect(path)?),
         })
     }
 
@@ -161,7 +164,7 @@ impl IpcClient {
 
     /// Returns [`UnixStream`] of this client.
     pub fn stream(&self) -> &UnixStream {
-        &self.stream
+        self.reader.get_ref()
     }
 
     /// Sends a [`Request`] to the stream.
@@ -171,7 +174,7 @@ impl IpcClient {
     /// Returns an error if either [`serde_json`] serializing ([`crate::ipc::IpcError::SerdeJsonError`])
     /// or writing into the stream ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn send(&mut self, request: Request) -> Result<()> {
-        protocol::send(&self.stream, request)
+        protocol::send(self.reader.get_ref(), request)
     }
 
     /// Reads a [`Response`] to the stream.
@@ -182,7 +185,7 @@ impl IpcClient {
     /// ([`crate::ipc::IpcError::SerdeJsonError`]) or reading from the stream
     /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
     pub fn read(&mut self) -> Result<Response> {
-        protocol::read(&self.stream)
+        protocol::read(&mut self.reader)
     }
 
     /// Sends a [`Request`], and waiting for [`Response`].

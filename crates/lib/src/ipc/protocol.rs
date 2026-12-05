@@ -8,7 +8,7 @@
 //! Module that defines IPC protocol guidelines.
 
 use super::Result;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::os::unix::net::UnixStream;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -85,19 +85,18 @@ pub fn send<T: Serialize>(mut stream: &UnixStream, serializable: T) -> Result<()
     Ok(())
 }
 
-/// Low-level function, used to read `T` from the `stream`.
+/// Low-level function, used to read `T` from a buffered stream.
 ///
 /// # Arguments
-/// - `stream` --- stream to read
+/// - `reader` --- buffered stream to read from; reuse it for subsequent messages
 ///
 /// # Errors
 ///
 /// Returns an error if either [`serde_json`] deserializing
 /// ([`crate::ipc::IpcError::SerdeJsonError`]) or reading from the stream
 /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
-pub fn read<T: DeserializeOwned>(stream: &UnixStream) -> Result<T> {
+pub fn read<T: DeserializeOwned>(reader: &mut impl BufRead) -> Result<T> {
     let mut json = String::new();
-    let reader = BufReader::new(stream);
     reader.take(MAX_MESSAGE_SIZE).read_line(&mut json)?;
 
     let deserializable: T = serde_json::from_str(&json)?;
