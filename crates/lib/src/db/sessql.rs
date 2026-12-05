@@ -10,6 +10,7 @@ use spyland_core::{Session, State};
 /// A database representation for [`Session`].
 ///
 /// Used to convert and store [`Session`] data in SQLite.
+#[derive(Debug, PartialEq, Eq)]
 pub struct SessionSql {
     /// Start time in seconds
     pub start: i64,

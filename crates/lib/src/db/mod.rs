@@ -133,10 +133,13 @@ impl Db {
     /// - `create_if_missing` --- creates file if its missing
     ///
     /// # Example
-    /// ```ignore
+    /// ```no_run
+    /// use spyland_lib::db::Db;
+    ///
     /// # #[tokio::main]
-    /// # async fn main() -> Result<()> {
-    /// let db = Db::open("/path/to/database.sqlite").await?;
+    /// # async fn main() -> Result<(), sqlx::Error> {
+    /// let db = Db::open("/path/to/database.sqlite", true).await?;
+    /// # Ok(())
     /// # }
     /// ```
     pub async fn open(path: impl AsRef<Path>, create_if_missing: bool) -> Result<Self> {
@@ -165,10 +168,13 @@ impl Db {
     /// Read-only opens database by its path.
     ///
     /// # Example
-    /// ```ignore
+    /// ```no_run
+    /// use spyland_lib::db::Db;
+    ///
     /// # #[tokio::main]
-    /// # async fn main() -> Result<()> {
-    /// let db = Db::open_readonly("/path/to/database.sqlite")
+    /// # async fn main() -> Result<(), sqlx::Error> {
+    /// let db = Db::open_readonly("/path/to/database.sqlite").await?;
+    /// # Ok(())
     /// # }
     /// ```
     pub async fn open_readonly(path: impl AsRef<Path>) -> Result<Self> {
@@ -262,6 +268,31 @@ impl Db {
     ///
     /// # Arguments
     /// - `filter` --- the query filters, sorting, and pagination configuration to apply
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use spyland_lib::db::{Db, SortOrder, QueryFilter};
+    ///
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), sqlx::Error> {
+    /// # let db = Db::open("/path/to/database.sqlite", true).await?;
+    /// db.create().await?;
+    ///
+    /// let filter = QueryFilter {
+    ///     from: Some(0),
+    ///     to: Some(86400),
+    ///     limit: Some(100),
+    ///     offset: None,
+    ///     sort_by_duration: Some(SortOrder::Ascending),
+    ///     sort_by_start: None,
+    /// };
+    ///
+    /// let sessions = db.query_filtered(filter).await?;
+    ///
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn query_filtered(&self, filter: QueryFilter) -> Result<Vec<SessionSql>> {
         let sort_duration = match filter.sort_by_duration {
             Some(SortOrder::Ascending) => Some("duration_asc"),
@@ -309,14 +340,43 @@ impl Db {
     /// - `session` --- the updated session data
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use spyland_core::{Session, State};
+    /// use spyland_lib::db::Db;
+    ///
     /// # #[tokio::main]
-    /// # async fn main() -> Result<()> {
-    /// # let db = Db::open("/path/to/database.sqlite", true).await?;
-    /// # db.create().await?;
-    /// # let session = /* ... */;
-    /// // Update session at row 1
-    /// db.update_by_rowid(1, session).await?;
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let temp_file = tempfile::NamedTempFile::new()?;
+    /// # let db = Db::open(temp_file.path(), true).await?;
+    /// db.create().await?;
+    ///
+    /// let session = Session {
+    ///     start: 0,
+    ///     end: 100,
+    ///     state: State::Active {
+    ///         app_id: "firefox".to_string(),
+    ///         workspace: None,
+    ///     },
+    /// };
+    /// db.insert(session.into()).await?;
+    ///
+    /// /* inserting another sessions */
+    /// # let session = Session { start: 101, end: 150, state: State::Idle };
+    /// # db.insert(session.into()).await?;
+    ///
+    /// let session = Session {
+    ///     start: 0,
+    ///     end: 100,
+    ///     state: State::Active {
+    ///         app_id: "firefox".to_string(),
+    ///         workspace: Some(1),
+    ///     }
+    /// };
+    /// db.update_by_rowid(1, session.clone().into()).await?;
+    ///
+    /// # let sessions = db.query_all().await?;
+    /// # assert_eq!(sessions[0], session.into());
+    /// # Ok(())
     /// # }
     /// ```
     pub async fn update_by_rowid(
@@ -351,14 +411,33 @@ impl Db {
     /// - `session` --- the updated session data
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use spyland_core::{Session, State};
+    /// use spyland_lib::db::Db;
+    ///
     /// # #[tokio::main]
-    /// # async fn main() -> sqlx::Result<()> {
-    /// # let db = Db::open("/path/to/database.sqlite", true).await?;
-    /// # db.create().await?;
-    /// # let session = /* ... */;
-    /// // Update the most recent session
-    /// db.update_last(session).await?;
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let temp_file = tempfile::NamedTempFile::new()?;
+    /// # let db = Db::open(temp_file.path(), true).await?;
+    /// db.create().await?;
+    ///
+    /// let mut session = Session {
+    ///     start: 0,
+    ///     end: 100,
+    ///     state: State::Active {
+    ///         app_id: "firefox".to_string(),
+    ///         workspace: Some(1),
+    ///     },
+    /// };
+    /// db.insert(session.clone().into()).await?;
+    ///
+    /// session.end += 100; // Extend the current session
+    ///
+    /// // Apply updates here
+    /// db.update_last(session.clone().into()).await?;
+    /// # let sessions = db.query_all().await?;
+    /// # assert_eq!(sessions[0], session.into());
+    /// # Ok(())
     /// # }
     /// ```
     pub async fn update_last(&self, session: SessionSql) -> Result<SqliteQueryResult> {
