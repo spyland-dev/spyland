@@ -5,7 +5,33 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-//! Module to work with spyland database.
+//! This module is used to work with spyland's [session](spyland_core::Session) database. Here you
+//! can find the database wrapper [`Db`].
+//!
+//! # Database quering
+//!
+//! [`Db`] does not publicize either the [SqlitePool] or direct SQL queries. This is a convenient
+//! wrapper of spyland's database.
+//!
+//! Use [`Db::query_filtered`] with the [QueryFilter] to query the sessions you need. Note that this
+//! module is using [`SessionSql`] instead of the regular core [sessions](spyland_core::Session).
+//! They are an unwrapped representation for the SQLx compatibility. However, [`SessionSql`] and
+//! [Session](spyland_core::Session) have a pair `from()` methods that you can use to convert them.
+//!
+//! <div class="warning">
+//!
+//! Please note that converting [`SessionSql`] to [Session](spyland_core::Session) may result in a
+//! panic if the entry is incorrect. The [`SessionSql`] is considered incorrect if
+//! [`SessionSql::is_active`] equals true, but [`SessionSql::app_id`] is `None`
+//! (function uses `unwrap()` on it).
+//!
+//! </div>
+//!
+//! # Errors
+//!
+//! This module doesn't have its own error type; it is returning only [`sqlx::Error`]. However, if
+//! the `path` module is enabled, you may encounter that [`Db::open_default()`] returns
+//! [OpenDefaultError], that sources either from [`sqlx::Error`] or from [`crate::path::PathError`].
 
 pub use crate::db::sessql::SessionSql;
 use std::path::Path;
@@ -102,8 +128,9 @@ impl Db {
     /// Opens database by its path.
     ///
     /// # Arguments
-    /// * `path` --- path to the SQLite database file
-    /// * `create_if_missing` --- creates file if its missing
+    ///
+    /// - `path` --- path to the SQLite database file
+    /// - `create_if_missing` --- creates file if its missing
     ///
     /// # Example
     /// ```ignore
@@ -206,8 +233,9 @@ impl Db {
     /// to the requested range.
     ///
     /// # Arguments
-    /// * `from` --- inclusive lower bound of the range
-    /// * `to` --- inclusive upper bound of the range
+    ///
+    /// - `from` --- inclusive lower bound of the range
+    /// - `to` --- inclusive upper bound of the range
     pub async fn query_range(&self, from: i64, to: i64) -> Result<Vec<SessionSql>> {
         self.query_filtered(QueryFilter {
             from: Some(from),
@@ -220,7 +248,7 @@ impl Db {
     /// Returns the most recent sessions, sorted descending by start time.
     ///
     /// # Arguments
-    /// * `n` --- the maximum number of sessions to return
+    /// - `n` --- the maximum number of sessions to return
     pub async fn query_last(&self, n: i64) -> Result<Vec<SessionSql>> {
         self.query_filtered(QueryFilter {
             limit: Some(n),
@@ -233,7 +261,7 @@ impl Db {
     /// Returns filtered elements from the table based on the provided filter options.
     ///
     /// # Arguments
-    /// * `filter` --- the query filters, sorting, and pagination configuration to apply
+    /// - `filter` --- the query filters, sorting, and pagination configuration to apply
     pub async fn query_filtered(&self, filter: QueryFilter) -> Result<Vec<SessionSql>> {
         let sort_duration = match filter.sort_by_duration {
             Some(SortOrder::Ascending) => Some("duration_asc"),
@@ -276,8 +304,9 @@ impl Db {
     /// Updates a session entry by its row ID.
     ///
     /// # Arguments
-    /// * `rowid` --- the internal SQLite row ID
-    /// * `session` --- the updated session data
+    ///
+    /// - `rowid` --- the internal SQLite row ID
+    /// - `session` --- the updated session data
     ///
     /// # Example
     /// ```ignore
@@ -319,7 +348,7 @@ impl Db {
     /// This updates the session with the highest `rowid`.
     ///
     /// # Arguments
-    /// * `session` --- the updated session data
+    /// - `session` --- the updated session data
     ///
     /// # Example
     /// ```ignore
