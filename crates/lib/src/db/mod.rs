@@ -114,7 +114,7 @@ pub enum OpenDefaultError {
 
 impl Db {
     /// Creates [`Db`] from [`SqliteConnectOptions`].
-    pub async fn from_options(options: SqliteConnectOptions) -> Result<Self> {
+    pub async fn with_options(options: SqliteConnectOptions) -> Result<Self> {
         Ok(Self {
             pool: SqlitePool::connect_with(options).await?,
         })
