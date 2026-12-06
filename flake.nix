@@ -17,6 +17,10 @@
       apps.${system} = rust.apps;
       devShells.${system}.default = devShell;
 
+      homeManagerModules.default = {
+	imports = [ ./res/nix/hm.nix ];
+	_module.args.defaultPkg = rust.packages.cli;
+      };
       nixosModules.default = {
 	imports = [ ./res/nix/module.nix ];
 	_module.args = {
