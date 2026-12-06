@@ -225,7 +225,7 @@ pub fn overview(
                     .weight(Weight::Bold),
             ], align: TextAlign::Center)
 
-            View(flex_grow: 1.0, align_items: AlignItems::Center) {
+            View(flex_grow: 1.0_f32, align_items: AlignItems::Center) {
                 #(
                     dtd_btmap.into_iter().map(|(start, dtd)| {
                         let date = OffsetDateTime::from_unix_timestamp(start)
@@ -246,7 +246,7 @@ pub fn overview(
 
                                 element! {
                                     View(
-                                        flex_grow: 1.0,
+                                        flex_grow: 1.0_f32,
                                         height: 100pct,
                                         flex_direction: FlexDirection::Column,
                                         align_items: AlignItems::Center,
@@ -271,7 +271,7 @@ pub fn overview(
                             None => {
                                 element! {
                                     View(
-                                        flex_grow: 1.0,
+                                        flex_grow: 1.0_f32,
                                         height: 100pct,
                                         flex_direction: FlexDirection::Column,
                                         align_items: AlignItems::Center,
@@ -292,10 +292,10 @@ pub fn overview(
                 )
             }
 
-            View(flex_grow: 1.0) {
+            View(flex_grow: 1.0_f32) {
                 #(
                     time_data.entries.iter().map(|TimeEntry { state, duration, group, alias }| {
-                        let percent = (*duration as f32) / (time_data.total_screen_time as f32) * 100.0;
+                        let percent = (*duration as f32) / (time_data.total_screen_time as f32) * 100.0_f32;
 
                         let color = match (alias, group) {
                             (Some(a), _) => a.color,
@@ -329,7 +329,7 @@ pub fn overview(
             }
 
 
-            View(flex_grow: 1.0) {
+            View(flex_grow: 1.0_f32) {
                 View(
                     flex_direction: FlexDirection::Column,
                     display: if time_data.entries.is_empty() {
@@ -379,7 +379,7 @@ pub fn overview(
 
                 View(
                     flex_direction: FlexDirection::Column,
-                    flex_grow: 1.0,
+                    flex_grow: 1.0_f32,
                     align_items: AlignItems::End,
                     display: if time_data.groups_time.is_empty() {
                         Display::None
