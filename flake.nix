@@ -20,7 +20,6 @@
       nixosModules.default = {
 	imports = [ ./res/nix/module.nix ];
 	_module.args = {
-	  pkg = pkgs;
 	  defaultDaemonPkg = rust.packages.daemon;
 	  defaultCliPkg = rust.packages.cli;
 	  defaultNiriPkg = rust.packages.niri;

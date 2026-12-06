@@ -1,4 +1,4 @@
-{ config, lib, pkg, defaultCliPkg, defaultNiriPkg, defaultDaemonPkg, ... }:
+{ config, lib, pkgs, defaultCliPkg, defaultNiriPkg, defaultDaemonPkg, ... }:
 
 let
   inherit (lib) mkEnableOption mkIf mkOption mkMerge types;
@@ -61,7 +61,7 @@ in
 
   config =
     let
-      toml = pkg.formats.toml { };
+      toml = pkgs.formats.toml { };
       configToml = toml.generate "spyland.toml" (
         (lib.optionalAttrs ccfg.enable {
           frontend.cli = ccfg.settings;
