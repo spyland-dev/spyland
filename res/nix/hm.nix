@@ -4,6 +4,24 @@ let
   inherit (lib) mkEnableOption mkIf mkOption types;
 
   cfg = config.programs.spyland;
+
+  toml = pkgs.formats.toml { };
+  configToml = toml.generate "config.toml" {
+    frontend.cli = cfg.settings;
+  };
+
+  wrappedPackage = pkgs.symlinkJoin {
+    name = "spyland-wrapped";
+
+    paths = [ cfg.package ];
+
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+
+    postBuild = ''
+      wrapProgram $out/bin/spyland \
+	--set-default SPYLAND_CONFIG ${configToml}
+    '';
+  };
 in
 {
   options.programs.spyland = {
@@ -23,15 +41,7 @@ in
     };
   };
 
-  config =
-    let
-      toml = pkgs.formats.toml { };
-      configToml = toml.generate "config.toml" {
-	frontend.cli = cfg.settings;
-      };
-    in
-    mkIf cfg.enable {
-      home.packages = [ cfg.package ];
-      xdg.configFile."spyland/config.toml".source = configToml;
-    };
+  config = mkIf cfg.enable {
+    home.packages = [ wrappedPackage ];
+  };
 }
