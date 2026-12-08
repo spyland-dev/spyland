@@ -99,8 +99,8 @@ compositor, enable its backend as well:
 │   ├── nix                               # Nix configuration files
 │   │   ├── crane.nix                     # Package builds, checks, and apps
 │   │   ├── dev-shell.nix                 # Development shell
-│   │   ├── module.nix                    # NixOS module
-│   │   └── outputs.nix                   # Flake outputs
+│   │   ├── hm.nix                        # Home Manager module
+│   │   └── module.nix                    # NixOS module
 │   └── services                          # Systemd services
 │       ├── spyland-backend-niri.service  # Systemd service for the niri backend
 │       ├── spyland-backends.target       # Systemd target for backends

@@ -99,8 +99,8 @@ niri, также включите его бэкэнд:
 │   ├── nix                               # Файлы конфигурации Nix
 │   │   ├── crane.nix                     # Сборка пакетов, проверки и приложения
 │   │   ├── dev-shell.nix                 # Среда разработки
-│   │   ├── module.nix                    # NixOS-модуль
-│   │   └── outputs.nix                   # Выходы flake
+│   │   ├── hm.nix                        # Модуль Home Manager
+│   │   └── module.nix                    # NixOS-модуль
 │   └── services                          # Systemd-сервисы
 │       ├── spyland-backend-niri.service  # Systemd-сервис для бэкэнда niri
 │       ├── spyland-backends.target       # Systemd-target бэкэндов
