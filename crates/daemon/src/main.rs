@@ -15,7 +15,11 @@ use std::{
 
 use crate::daemon::Daemon;
 use clap::Parser;
-use spyland_lib::{db::Db, ipc::IpcServer, path};
+use spyland_lib::{
+    db::Db,
+    ipc::IpcServer,
+    path::{ensure_config_path, ensure_database_path, ensure_socket_path},
+};
 
 mod daemon;
 
@@ -58,23 +62,14 @@ async fn main() -> Result<()> {
 
     info!("Starting spyland daemon...");
 
+    let database = args.database.unwrap_or(ensure_database_path()?);
+    let socket = args.socket.unwrap_or(ensure_socket_path()?);
+    let config = args.config.unwrap_or(ensure_config_path()?);
+
     let daemon = Daemon::new(
-        Db::open(
-            match args.database {
-                None => path::ensure_database_path()?,
-                Some(path) => path,
-            },
-            true,
-        )
-        .await?,
-        IpcServer::new(match args.socket {
-            None => path::ensure_socket_path()?,
-            Some(path) => path,
-        })?,
-        match args.config {
-            None => path::ensure_config_path()?,
-            Some(path) => path,
-        },
+        Db::open(database, true).await?,
+        IpcServer::new(socket)?,
+        config,
         SystemClock {},
     )
     .await?;
