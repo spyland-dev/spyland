@@ -173,7 +173,7 @@ impl IpcClient {
     /// # Errors
     ///
     /// May return [`IpcError::IoOperationFailed`] if connecting to the socket or
-    /// [`IpcError::PathResolvingError`] if [`crate::path::ensure_socket_path`] fails.
+    /// [`IpcError::PathResolvingError`] if [`crate::path::get_socket_path`] fails.
     pub fn open_default() -> Result<Self> {
         Self::new(crate::path::get_socket_path()?)
     }
