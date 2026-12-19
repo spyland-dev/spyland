@@ -207,7 +207,7 @@ impl SessionAnalytics {
     /// Returns time for all applications.
     ///
     /// # Returns
-    /// Returns [HashMap], where the key is a [State], and the value is a time ([u64]).
+    /// Returns [HashMap], where the key is a [State], and the value is a time ([i64]).
     ///
     /// # Example
     /// ```
