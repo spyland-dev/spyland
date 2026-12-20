@@ -11,6 +11,7 @@ repository = "https://github.com/spyland-dev/spyland"
 default = ["db", "ipc", "path", "config"]
 db = ["dep:sqlx", "dep:spyland-core"]
 ipc = ["dep:serde", "dep:serde_json", "dep:spyland-core"]
+async-ipc = ["ipc", "dep:tokio"]
 path = []
 config = ["dep:toml", "dep:serde"]
 
@@ -21,6 +22,7 @@ spyland-core = { path = "../core", optional = true, features = ["serde"] }
 sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio"], optional = true }
 thiserror = "2.0.21"
 toml = { version = "1.1.2", optional = true }
+tokio = { version = "1.54.1", features = ["net", "io-util"], optional = true }
 
 [dev-dependencies]
 tempfile = "3.27.0"

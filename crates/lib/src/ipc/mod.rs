@@ -33,6 +33,11 @@ use thiserror::Error;
 
 pub mod protocol;
 
+#[cfg(feature = "async-ipc")]
+mod tokio;
+#[cfg(feature = "async-ipc")]
+pub use tokio::*;
+
 #[derive(Error, Debug)]
 /// Errors returned by IPC clients, servers, and protocol operations.
 pub enum IpcError {
