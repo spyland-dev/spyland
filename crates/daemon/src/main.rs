@@ -8,12 +8,9 @@
 use anyhow::Result;
 use log::info;
 use spyland_core::manager::Clock;
-use std::{
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::path::PathBuf;
 
-use crate::daemon::Daemon;
+use crate::daemon::{Daemon, Ticker};
 use clap::Parser;
 use spyland_lib::{
     db::Db,
@@ -66,9 +63,13 @@ async fn main() -> Result<()> {
     let socket = args.socket.unwrap_or(ensure_socket_path()?);
     let config = args.config.unwrap_or(ensure_config_path()?);
 
+    // SAFETY: 1 != 0
+    let seconds = unsafe { NonZeroU64::new(1).unwrap_unchecked() };
+
     let daemon = Daemon::new(
         Db::open(database, true).await?,
         IpcServer::new(socket)?,
+        SystemTicker::aligned_seconds(seconds)?,
         config,
         SystemClock {},
     )
@@ -76,6 +77,8 @@ async fn main() -> Result<()> {
 
     daemon.run().await
 }
+
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 struct SystemClock;
 
@@ -87,5 +90,42 @@ impl Clock for SystemClock {
             .as_secs()
             .try_into()
             .unwrap()
+    }
+}
+
+use std::num::NonZeroU64;
+use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at};
+
+struct SystemTicker {
+    interval: Interval,
+}
+
+impl SystemTicker {
+    pub fn aligned_seconds(period: NonZeroU64) -> Result<Self, std::time::SystemTimeError> {
+        let period = period.get();
+
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?;
+        let remainder = now.as_secs() % period;
+        let nanos = now.subsec_nanos();
+
+        let delay = if nanos == 0 {
+            Duration::from_secs(period - remainder)
+        } else {
+            Duration::new(period - remainder - 1, 1_000_000_000 - nanos)
+        };
+
+        let period = Duration::from_secs(period);
+        let mut interval = interval_at(Instant::now() + delay, period);
+        interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+
+        Ok(Self { interval })
+    }
+}
+
+impl Ticker for SystemTicker {
+    async fn wait_for_tick(&mut self) -> Option<()> {
+        self.interval.tick().await;
+
+        Some(())
     }
 }

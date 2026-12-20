@@ -8,7 +8,6 @@
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
-    time::Duration,
 };
 
 use spyland_core::{
@@ -26,16 +25,26 @@ use spyland_lib::{
 
 use anyhow::{Context, Result};
 use log::{debug, info, trace, warn};
-use tokio::time::interval;
 
-pub struct Daemon<C: Clock> {
+pub trait Ticker {
+    async fn wait_for_tick(&mut self) -> Option<()>;
+}
+
+pub struct Daemon<C: Clock, T: Ticker> {
     session_manager: Arc<Mutex<SessionManager<C>>>,
+    ticker: T,
     db: Db,
     server: IpcServer,
 }
 
-impl<C: Clock> Daemon<C> {
-    pub async fn new(db: Db, server: IpcServer, config_path: PathBuf, clock: C) -> Result<Self> {
+impl<C: Clock, T: Ticker> Daemon<C, T> {
+    pub async fn new(
+        db: Db,
+        server: IpcServer,
+        ticker: T,
+        config_path: PathBuf,
+        clock: C,
+    ) -> Result<Self> {
         let mut sm = SessionManager::new(clock);
         let config_file = ConfigFile::new(config_path)?;
 
@@ -45,35 +54,42 @@ impl<C: Clock> Daemon<C> {
 
         Ok(Self {
             session_manager: Arc::new(Mutex::new(sm)),
+            ticker,
             server,
             db,
         })
     }
 }
 
-impl<C: Clock + Send + 'static> Daemon<C> {
+impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
     pub async fn run(self) -> Result<()> {
-        let sm = self.session_manager.clone();
-        let db = self.db;
+        let Self {
+            session_manager,
+            ticker: ti,
+            db,
+            server: sv,
+        } = self;
+
+        let sm = session_manager.clone();
         let tick_task = tokio::task::spawn_local(async move {
-            Self::tick_handler(sm, db).await;
+            Self::tick_handler(sm, ti, db).await;
         });
 
-        let sm = self.session_manager.clone();
-        let sv = self.server;
+        let sm = session_manager.clone();
         let ipc_task = tokio::task::spawn_blocking(move || Self::ipc_server(sv, sm));
         tokio::try_join!(tick_task, ipc_task)?;
 
         Ok(())
     }
 
-    async fn tick_handler(session_manager: Arc<Mutex<SessionManager<C>>>, database: Db) {
+    async fn tick_handler(
+        session_manager: Arc<Mutex<SessionManager<C>>>,
+        mut ticker: T,
+        database: Db,
+    ) {
         trace!("tick_handler()");
 
-        let mut timer = interval(Duration::from_secs(1));
-        loop {
-            timer.tick().await;
-
+        while ticker.wait_for_tick().await.is_some() {
             let (response, session) = {
                 let mut sm_lock = session_manager.lock().unwrap();
                 let response = sm_lock.handle_event(Event::Tick);
