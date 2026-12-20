@@ -11,6 +11,6 @@ log = "0.4.29"
 nix = { version = "0.31.3", features = ["socket"] }
 serde = { version = "1.0.228", features = ["derive"] }
 spyland-core = { path = "../core", features = ["serde"] }
-spyland-lib = { path = "../lib" }
+spyland-lib = { path = "../lib", features = ["async-ipc"] }
 tokio = { version = "1.51.1", features = ["rt", "macros", "rt-multi-thread", "time"] }
 toml = "1.1.2"

@@ -18,7 +18,7 @@ use spyland_lib::{
     config::ConfigFile,
     db::Db,
     ipc::{
-        IpcConnection, IpcServer,
+        AsyncIpcConnection, AsyncIpcServer,
         protocol::{self, Request as IpcRequest, Response as IpcResponse},
     },
 };
@@ -34,13 +34,13 @@ pub struct Daemon<C: Clock, T: Ticker> {
     session_manager: Arc<Mutex<SessionManager<C>>>,
     ticker: T,
     db: Db,
-    server: IpcServer,
+    server: AsyncIpcServer,
 }
 
 impl<C: Clock, T: Ticker> Daemon<C, T> {
     pub async fn new(
         db: Db,
-        server: IpcServer,
+        server: AsyncIpcServer,
         ticker: T,
         config_path: PathBuf,
         clock: C,
@@ -76,7 +76,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
         });
 
         let sm = session_manager.clone();
-        let ipc_task = tokio::task::spawn_blocking(move || Self::ipc_server(sv, sm));
+        let ipc_task = tokio::task::spawn_local(async move { Self::ipc_server(sv, sm).await });
         tokio::try_join!(tick_task, ipc_task)?;
 
         Ok(())
@@ -114,28 +114,31 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
         }
     }
 
-    fn ipc_server(mut server: IpcServer, session_manager: Arc<Mutex<SessionManager<C>>>) {
+    async fn ipc_server(server: AsyncIpcServer, session_manager: Arc<Mutex<SessionManager<C>>>) {
         trace!("ipc_server()");
 
         info!("Waiting for backend...");
 
         loop {
-            let conn = server.accept().expect("Accept new connection failed");
+            let conn = server.accept().await.expect("Accept new connection failed");
 
             let sm = session_manager.clone();
-            tokio::task::spawn_blocking(move || {
-                Self::connection_handler(conn, sm);
+            tokio::task::spawn_local(async move {
+                Self::connection_handler(conn, sm).await;
             });
         }
     }
 
-    fn connection_handler(mut conn: IpcConnection, session_manager: Arc<Mutex<SessionManager<C>>>) {
+    async fn connection_handler(
+        mut conn: AsyncIpcConnection,
+        session_manager: Arc<Mutex<SessionManager<C>>>,
+    ) {
         use spyland_lib::ipc::protocol::ServerError;
 
         let mut registered: Option<bool> = None;
 
         loop {
-            match conn.read() {
+            match conn.read().await {
                 Ok(request) => {
                     let response = match request {
                         IpcRequest::Ping => IpcResponse::Pong,
@@ -195,7 +198,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                         }
                     };
 
-                    conn.send(response).expect("Failed to send response");
+                    conn.send(response).await.expect("Failed to send response");
                 }
                 Err(err) => {
                     warn!("Read failed: '{err:#}'. Connection will be shutdown.");

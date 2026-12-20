@@ -14,7 +14,7 @@ use crate::daemon::{Daemon, Ticker};
 use clap::Parser;
 use spyland_lib::{
     db::Db,
-    ipc::IpcServer,
+    ipc::AsyncIpcServer,
     path::{ensure_config_path, ensure_database_path, ensure_socket_path},
 };
 
@@ -68,7 +68,7 @@ async fn main() -> Result<()> {
 
     let daemon = Daemon::new(
         Db::open(database, true).await?,
-        IpcServer::new(socket)?,
+        AsyncIpcServer::new(socket)?,
         SystemTicker::aligned_seconds(seconds)?,
         config,
         SystemClock {},
