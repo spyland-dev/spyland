@@ -24,7 +24,8 @@ use spyland_lib::{
 };
 
 use anyhow::{Context, Result};
-use log::{debug, info, trace, warn};
+use log::{debug, error, info, trace, warn};
+use tokio::{sync::watch, task::JoinSet};
 
 pub trait Ticker {
     async fn wait_for_tick(&mut self) -> Option<()>;
@@ -70,69 +71,158 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
             server: sv,
         } = self;
 
-        let sm = session_manager.clone();
-        let tick_task = tokio::task::spawn_local(async move {
-            Self::tick_handler(sm, ti, db).await;
-        });
+        let mut tasks = JoinSet::new();
+        let (shtd_tx, shtd_rx) = watch::channel(false);
 
         let sm = session_manager.clone();
-        let ipc_task = tokio::task::spawn_local(async move { Self::ipc_server(sv, sm).await });
-        tokio::try_join!(tick_task, ipc_task)?;
+        let sh = shtd_rx.clone();
+        tasks.spawn_local(async move { ("tick", Self::tick_handler(sm, ti, db, sh).await) });
 
-        Ok(())
+        let sm = session_manager.clone();
+        let sh = shtd_rx;
+        tasks.spawn_local(async move { ("ipc", Self::ipc_server(sv, sm, sh).await) });
+
+        let mut first_error = None;
+
+        // Iterate each task to log an error
+        while let Some(result) = tasks.join_next().await {
+            if first_error.is_none() {
+                // Triggering shutdown for other workers
+                let _ = shtd_tx.send(true);
+
+                // Capturing the first error
+                first_error = Some(match result {
+                    Ok((name, task_result)) => match task_result {
+                        Ok(()) => {
+                            error!("The worker task '{name}' exited unexpectedly");
+                            anyhow::anyhow!("Task '{name}' unexpectedly exited")
+                        }
+                        Err(e) => {
+                            error!("The worker task '{name}' failed due to error: {e:#}");
+                            e.context(format!("Task '{name}' failed"))
+                        }
+                    },
+                    Err(e) => {
+                        error!("A task panicked or was cancelled: {e:#}");
+                        anyhow::Error::new(e).context("Task panicked or was cancelled")
+                    }
+                });
+            } else {
+                match result {
+                    Ok((name, Ok(()))) => debug!("The worker task '{name}' stopped"),
+                    Ok((name, Err(e))) => {
+                        debug!("The worker task '{name}' failed during shutdown: {e:#}")
+                    }
+                    Err(e) => debug!("join_next() failed during shutdown: {e:#}"),
+                };
+            }
+        }
+
+        first_error.map_or(Ok(()), Err)
     }
 
     async fn tick_handler(
         session_manager: Arc<Mutex<SessionManager<C>>>,
         mut ticker: T,
         database: Db,
-    ) {
+        mut shutdown: watch::Receiver<bool>,
+    ) -> Result<()> {
         trace!("tick_handler()");
 
-        while ticker.wait_for_tick().await.is_some() {
-            let (response, session) = {
-                let mut sm_lock = session_manager.lock().unwrap();
-                let response = sm_lock.handle_event(Event::Tick);
-                let session = if let Response::Flushed { .. } = response {
-                    sm_lock.sessions().last().cloned()
-                } else {
-                    None
-                };
-                (response, session)
-            };
+        loop {
+            tokio::select! {
+                tick = ticker.wait_for_tick() => match tick {
+                    Some(()) => {
+                        let (response, session) = {
+                            let mut sm = session_manager.lock().unwrap();
 
-            if let Response::Flushed { merged } = response
-                && let Some(session) = session
-            {
-                if !merged {
-                    database.insert(session.into()).await
-                } else {
-                    database.update_last(session.into()).await
-                }
-                .expect("Database operation failed");
-            }
+                            let response = sm.handle_event(Event::Tick);
+                            let session = matches!(response, Response::Flushed { .. })
+                                .then(|| sm.sessions().last().cloned())
+                                .flatten();
+
+                            (response, session)
+                        };
+
+                        if let (Response::Flushed { merged }, Some(session)) = (response, session) {
+                            if !merged {
+                                database.insert(session.into()).await
+                            } else {
+                                database.update_last(session.into()).await
+                            }
+                            .context("Database operation failed")?;
+                        }
+                    },
+                    None => return Ok(()),
+                },
+
+                _ = shutdown.wait_for(|&stop| stop) => {
+                    return Ok(());
+                },
+            };
         }
     }
 
-    async fn ipc_server(server: AsyncIpcServer, session_manager: Arc<Mutex<SessionManager<C>>>) {
+    async fn ipc_server(
+        server: AsyncIpcServer,
+        session_manager: Arc<Mutex<SessionManager<C>>>,
+        mut shutdown: watch::Receiver<bool>,
+    ) -> Result<()> {
+        use spyland_lib::ipc::IpcError;
+        use std::io::ErrorKind;
+
         trace!("ipc_server()");
 
         info!("Waiting for backend...");
 
-        loop {
-            let conn = server.accept().await.expect("Accept new connection failed");
+        let mut cons = JoinSet::new();
 
-            let sm = session_manager.clone();
-            tokio::task::spawn_local(async move {
-                Self::connection_handler(conn, sm).await;
-            });
+        loop {
+            tokio::select! {
+                connection = server.accept() => {
+                    match connection {
+                        Ok(conn) => {
+                            let sm = session_manager.clone();
+                            cons.spawn_local(async move {
+                                Self::connection_handler(conn, sm).await
+                            });
+                        },
+                        Err(IpcError::IoOperationFailed { source }) => match source.kind() {
+                            ErrorKind::ConnectionAborted | ErrorKind::Interrupted => {
+                                debug!("An accepting connection was interrupted");
+                            },
+                            ErrorKind::InvalidInput | ErrorKind::PermissionDenied => {
+                                return Err(source).context("Current socket is invalid")
+                            },
+                            _ => warn!("Failed to accept connection: {source}"),
+                        },
+                        Err(_) => unreachable!("AsyncIpcServer::accept() should only return IoOperationFailed"),
+                    }
+                }
+
+                Some(joined) = cons.join_next(), if !cons.is_empty() => {
+                    match joined {
+                        // Task exited naturally
+                        Ok(Ok(())) => {},
+                        // Task failed with an error
+                        Ok(Err(e)) => warn!("IPC connection failed: {e:#}"),
+                        // Task panicked (most likely poisoned sm lock)
+                        Err(e) => return Err(e).context("IPC connection task panicked"),
+                    }
+                }
+
+                _ = shutdown.wait_for(|&stop| stop) => {
+                    cons.abort_all();
+                    return Ok(());
+                }
+            };
         }
     }
 
     async fn connection_handler(
         mut conn: AsyncIpcConnection,
         session_manager: Arc<Mutex<SessionManager<C>>>,
-    ) {
+    ) -> Result<()> {
         use spyland_lib::ipc::protocol::ServerError;
 
         let mut registered: Option<bool> = None;
@@ -198,7 +288,9 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                         }
                     };
 
-                    conn.send(response).await.expect("Failed to send response");
+                    conn.send(response)
+                        .await
+                        .context("Failed to send response")?;
                 }
                 Err(err) => {
                     warn!("Read failed: '{err:#}'. Connection will be shutdown.");
@@ -208,7 +300,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                             .unwrap()
                             .handle_event(Event::Idle(true));
                     }
-                    break;
+                    return Ok(());
                 }
             }
         }
