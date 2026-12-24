@@ -117,3 +117,38 @@ pub fn read<T: DeserializeOwned>(reader: &mut impl BufRead) -> Result<T> {
 
     Ok(deserializable)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Request, Response, read, send};
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
+
+    #[test]
+    fn read_request_test() {
+        let (mut writer, stream) = UnixStream::pair().expect("Failed to create socket pair");
+        writer
+            .write_all(b"\"Ping\"\n")
+            .expect("Failed to write request");
+
+        let mut reader = BufReader::new(stream);
+        let request = read::<Request>(&mut reader).expect("Failed to read request");
+
+        assert_eq!(request, Request::Ping);
+    }
+
+    #[test]
+    fn send_response_test() {
+        let (stream, peer) = UnixStream::pair().expect("Failed to create socket pair");
+
+        send(&stream, Response::Pong).expect("Failed to send response");
+
+        let mut reader = BufReader::new(peer);
+        let mut line = String::new();
+        reader
+            .read_line(&mut line)
+            .expect("Failed to read response");
+
+        assert_eq!(line, "\"Pong\"\n");
+    }
+}
