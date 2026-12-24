@@ -51,7 +51,7 @@ let
   commonMeta = {
     meta = {
       homepage = "https://github.com/spyland-dev/spyland";
-      platforms = [ "x86_64-linux" ];
+      platforms = [ "x86_64-linux" "aarch64-linux" ];
       license = pkgs.lib.licenses.gpl3Plus;
     };
   };
