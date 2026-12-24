@@ -1648,6 +1648,7 @@ dependencies = [
  "serde",
  "spyland-core",
  "spyland-lib",
+ "tempfile",
  "tokio",
  "toml",
 ]

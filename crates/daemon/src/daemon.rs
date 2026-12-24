@@ -302,3 +302,232 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Daemon, Ticker};
+    use anyhow::Result;
+    use spyland_core::manager::Clock;
+    use spyland_lib::{
+        db::Db,
+        ipc::{
+            AsyncIpcServer, IpcClient,
+            protocol::{Request, Response, ServerError, VERSION},
+        },
+    };
+    use std::{future, path::PathBuf, time::Duration};
+    use tempfile::TempDir;
+    use tokio::{task::JoinHandle, task::LocalSet, time::timeout};
+
+    struct TestClock;
+
+    impl Clock for TestClock {
+        fn now(&self) -> i64 {
+            1
+        }
+    }
+
+    struct TestTicker;
+
+    impl Ticker for TestTicker {
+        async fn wait_for_tick(&mut self) -> Option<()> {
+            future::pending().await
+        }
+    }
+
+    struct TestDriver {
+        daemon: Option<Daemon<TestClock, TestTicker>>,
+        task: Option<JoinHandle<Result<()>>>,
+        socket_path: PathBuf,
+        _temp_dir: TempDir,
+    }
+
+    impl TestDriver {
+        async fn new() -> Result<Self> {
+            let temp_dir = tempfile::tempdir()?;
+            let database_path = temp_dir.path().join("spyland.sqlite");
+            let config_path = temp_dir.path().join("config.toml");
+            let socket_path = temp_dir.path().join("spyland.sock");
+            std::fs::write(&config_path, "")?;
+
+            let daemon = Daemon::new(
+                Db::open(database_path, true).await?,
+                AsyncIpcServer::new(socket_path.clone())?,
+                TestTicker,
+                config_path,
+                TestClock,
+            )
+            .await?;
+
+            Ok(Self {
+                daemon: Some(daemon),
+                task: None,
+                socket_path,
+                _temp_dir: temp_dir,
+            })
+        }
+
+        fn start(&mut self) {
+            let daemon = self.daemon.take().expect("Test daemon already started");
+            self.task = Some(tokio::task::spawn_local(daemon.run()));
+        }
+
+        async fn stop(&mut self) {
+            if let Some(task) = self.task.take() {
+                task.abort();
+                let _ = task.await;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn simple_ping_test() {
+        LocalSet::new()
+            .run_until(async {
+                let mut d = TestDriver::new()
+                    .await
+                    .expect("Failed to initialize daemon");
+
+                d.start();
+
+                let socket_path = d.socket_path.clone();
+
+                let client_task = tokio::task::spawn_blocking(move || {
+                    let mut client =
+                        IpcClient::new(socket_path).expect("Failed to connect to daemon");
+                    client.ping().expect("Failed to ping daemon")
+                });
+
+                let ping = timeout(Duration::from_secs(1), client_task)
+                    .await
+                    .expect("Daemon did not respond")
+                    .expect("IPC client task failed");
+
+                assert!(ping, "Unexpected response");
+
+                d.stop().await;
+            })
+            .await;
+    }
+
+    #[tokio::test]
+    async fn ipc_conversation_test() {
+        LocalSet::new()
+            .run_until(async {
+                let mut d = TestDriver::new()
+                    .await
+                    .expect("Failed to initialize daemon");
+
+                d.start();
+
+                let socket_path = d.socket_path.clone();
+
+                let client_task = tokio::task::spawn_blocking(move || {
+                    let mut client =
+                        IpcClient::new(socket_path).expect("Failed to connect to daemon");
+
+                    // 1. Normal handshake
+                    client
+                        .send(Request::Handshake {
+                            protocol_version: VERSION,
+                            backend_name: "test".to_string(),
+                        })
+                        .expect("Client sending failed");
+
+                    assert_eq!(
+                        client.read().expect("Failed to read response"),
+                        Response::HandshakeSuccessful,
+                        "Expected a handshake success"
+                    );
+
+                    // 2. Sending event
+                    client
+                        .send(Request::Event(spyland_core::Event::Tick))
+                        .expect("Client sending failed");
+
+                    assert!(
+                        matches!(
+                            client.read().expect("Failed to read response"),
+                            Response::EventResponse(_),
+                        ),
+                        "Unexpected failure"
+                    );
+                });
+
+                timeout(Duration::from_secs(1), client_task)
+                    .await
+                    .expect("Daemon did not respond")
+                    .expect("Client assertments failed");
+
+                d.stop().await;
+            })
+            .await;
+    }
+
+    #[tokio::test]
+    async fn ipc_bad_conversation_handling_test() {
+        LocalSet::new()
+            .run_until(async {
+                let mut d = TestDriver::new()
+                    .await
+                    .expect("Failed to initialize daemon");
+
+                d.start();
+
+                let socket_path = d.socket_path.clone();
+
+                let client_task = tokio::task::spawn_blocking(move || {
+                    let mut client =
+                        IpcClient::new(socket_path).expect("Failed to connect to daemon");
+
+                    // 1. Sending event without registration
+                    client
+                        .send(Request::Event(spyland_core::Event::Tick))
+                        .expect("Client sending failed");
+
+                    assert_eq!(
+                        client.read().expect("Failed to read response"),
+                        Response::Error(ServerError::UnregisteredClient),
+                        "Expected an unregistered error"
+                    );
+
+                    // 2. Handshake with incompable version
+                    client
+                        .send(Request::Handshake {
+                            protocol_version: VERSION + 2,
+                            backend_name: "too new backend".to_string(),
+                        })
+                        .expect("Client sending failed");
+
+                    assert_eq!(
+                        client.read().expect("Failed to read response"),
+                        Response::Error(ServerError::ClientIncompability),
+                        "Expected an incompability error"
+                    );
+
+                    // 3. Reperform handshake twice
+                    client
+                        .send(Request::Handshake {
+                            // values here not matters
+                            protocol_version: 0,
+                            backend_name: String::new(),
+                        })
+                        .expect("Client sending failed");
+
+                    assert_eq!(
+                        client.read().expect("Failed to read response"),
+                        Response::Error(ServerError::RePerformHandshake),
+                        "Expected a ReperformHandshake error"
+                    );
+                });
+
+                timeout(Duration::from_secs(1), client_task)
+                    .await
+                    .expect("Daemon did not respond")
+                    .expect("Client assertments failed");
+
+                d.stop().await;
+            })
+            .await;
+    }
+}
