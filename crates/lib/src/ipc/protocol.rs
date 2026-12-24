@@ -151,4 +151,21 @@ mod tests {
 
         assert_eq!(line, "\"Pong\"\n");
     }
+
+    #[test]
+    fn buffered_messages_test() {
+        let (stream, peer) = UnixStream::pair().expect("Failed to create socket pair");
+
+        for _ in 0..3 {
+            send(&stream, Request::Ping).expect("Failed to send request");
+        }
+
+        let mut reader = BufReader::new(peer);
+
+        for _ in 0..3 {
+            let request = read(&mut reader).expect("Failed to read request");
+
+            assert_eq!(Request::Ping, request);
+        }
+    }
 }

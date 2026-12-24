@@ -257,4 +257,23 @@ mod tests {
 
         assert_eq!(line, "\"Pong\"\n");
     }
+
+    #[tokio::test]
+    async fn buffered_messages_test() {
+        let (mut stream, peer) = UnixStream::pair().expect("Failed to create socket pair");
+
+        for _ in 0..3 {
+            send(&mut stream, Request::Ping)
+                .await
+                .expect("Failed to send request");
+        }
+
+        let mut reader = BufReader::new(peer);
+
+        for _ in 0..3 {
+            let request = read(&mut reader).await.expect("Failed to read request");
+
+            assert_eq!(Request::Ping, request);
+        }
+    }
 }
