@@ -21,6 +21,10 @@ doc:
     cargo test --doc --quiet
     cargo doc --no-deps --quiet
 
+[working-directory: "./crates/lib/"]
+prepare:
+    cargo sqlx prepare -- --all-targets --all-features
+
 alias c := cli
 cli *args:
     @cargo run --quiet -p spyland-cli -- {{args}}
