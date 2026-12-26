@@ -49,6 +49,22 @@ fn ignored_applications_test() {
     // 1.3. Should be idle as it is default behavior.
     let session = &d.mgr.sessions()[0];
     assert_eq!(session.state, State::Idle);
+
+    // 2.1. Now remove the idle behavior.
+    d.mgr.set_config(Configuration {
+        ignored_applications: vec![APP_ID.into()],
+        ignore_application_idle_behavior: false,
+        ..Default::default()
+    });
+
+    // 2.2. Sending the same app.
+    d.event(Event::ActiveWindowChanged(Some(APP_ID.into())));
+    d.tick(999999);
+
+    d.flush();
+
+    // 2.3. Even idle session should not be created.
+    assert_eq!(d.mgr.sessions().len(), 1);
 }
 
 #[test]
