@@ -8,11 +8,11 @@
 use spyland_core::{Session, State};
 use sqlx::{SqlitePool, query};
 
-use crate::db::{Db, SessionSql};
+use crate::db::{Database, SessionSql};
 
 #[sqlx::test]
 async fn create_test(pool: SqlitePool) {
-    let mut db = Db::from_pool(pool).await.unwrap();
+    let mut db = Database::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -21,7 +21,7 @@ async fn create_test(pool: SqlitePool) {
 
 #[sqlx::test]
 async fn insert_test(pool: SqlitePool) {
-    let mut db = Db::from_pool(pool).await.unwrap();
+    let mut db = Database::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -41,7 +41,7 @@ async fn insert_test(pool: SqlitePool) {
 
 #[sqlx::test]
 async fn insert_integrity_test(pool: SqlitePool) {
-    let mut db = Db::from_pool(pool).await.unwrap();
+    let mut db = Database::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -114,7 +114,7 @@ fn session_mapping_test() {
 
 #[sqlx::test]
 async fn update_by_rowid_test(pool: SqlitePool) {
-    let mut db = Db::from_pool(pool).await.unwrap();
+    let mut db = Database::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -150,7 +150,7 @@ async fn update_by_rowid_test(pool: SqlitePool) {
 
 #[sqlx::test]
 async fn update_last_test(pool: SqlitePool) {
-    let mut db = Db::from_pool(pool).await.unwrap();
+    let mut db = Database::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -201,7 +201,7 @@ async fn update_last_test(pool: SqlitePool) {
 async fn query_filtered_test(pool: SqlitePool) {
     use crate::db::{QueryFilter, SortOrder};
 
-    let mut db = Db::from_pool(pool).await.unwrap();
+    let mut db = Database::from_pool(pool).await.unwrap();
     db.create().await.unwrap();
 
     const S1_APP_ID: &str = "firefox";

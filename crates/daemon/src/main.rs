@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use crate::daemon::{Daemon, Ticker};
 use clap::Parser;
 use spyland_lib::{
-    db::Db,
+    db::Database,
     ipc::AsyncIpcServer,
     path::{ensure_config_path, ensure_database_path, ensure_socket_path},
 };
@@ -67,7 +67,7 @@ async fn main() -> Result<()> {
     let seconds = unsafe { NonZeroU64::new(1).unwrap_unchecked() };
 
     let daemon = Daemon::new(
-        Db::open(database, true).await?,
+        Database::open(database, true).await?,
         AsyncIpcServer::new(socket)?,
         SystemTicker::aligned_seconds(seconds)?,
         config,

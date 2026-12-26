@@ -10,7 +10,7 @@ use std::str::FromStr;
 use anyhow::Result;
 use iocraft::prelude::Color;
 use spyland_core::Session;
-use spyland_lib::db::{Db, QueryFilter};
+use spyland_lib::db::{Database, QueryFilter};
 use time::{
     Date, Month, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset, Weekday, format_description,
 };
@@ -180,7 +180,7 @@ pub fn human_duration(seconds: i64) -> String {
 }
 
 pub async fn query_sessions(from: i64, to: i64, limit: Option<i64>) -> Result<Vec<Session>> {
-    let db = Db::open_default().await?;
+    let db = Database::open_default().await?;
 
     let sessions_sql = match (from, to, limit) {
         (0, 0, None) => db.query_all().await?,

@@ -9,9 +9,9 @@
 //!
 //! This layout stores `is_active` alongside `start`, `end`, `app_id`, and
 //! `workspace`. The current [`crate::db::schema::v1`] schema derives active state from
-//! `app_id` instead. These helpers adapt legacy rows and SQL for use by [`Db`].
+//! `app_id` instead. These helpers adapt legacy rows and SQL for use by [Database].
 //!
-//! [`Db`]: crate::db::Db
+//! [Database]: crate::db::Database
 
 use super::{SchemaVersion, inspect};
 use crate::db::{Result, SessionSql as SessionSqlCurrent, schema::MigrationError};
@@ -201,7 +201,7 @@ pub async fn migrate(pool: &SqlitePool) -> std::result::Result<(), MigrationErro
 mod tests {
     use super::SessionSql;
     use crate::db::{
-        Db, SessionSql as SessionSqlCurrent,
+        Database, SessionSql as SessionSqlCurrent,
         schema::{SchemaVersion, inspect},
     };
     use sqlx::{Row, SqlitePool};
@@ -344,7 +344,7 @@ mod tests {
 
         super::insert(&first_session, &pool)
             .await
-            .expect("Db insertion failed");
+            .expect("Database insertion failed");
 
         let second_session = SessionSql {
             start: 201,
@@ -356,7 +356,7 @@ mod tests {
 
         super::insert(&second_session, &pool)
             .await
-            .expect("Db insertion failed");
+            .expect("Database insertion failed");
 
         let third_session = SessionSql {
             start: 501,
@@ -368,7 +368,7 @@ mod tests {
 
         super::insert(&third_session, &pool)
             .await
-            .expect("Db insertion failed");
+            .expect("Database insertion failed");
 
         let omitted_session = SessionSql {
             start: 620,
@@ -380,12 +380,15 @@ mod tests {
 
         super::insert(&omitted_session, &pool)
             .await
-            .expect("Db insertion failed");
+            .expect("Database insertion failed");
 
-        let db = Db::from_pool(pool).await.unwrap();
+        let db = Database::from_pool(pool).await.unwrap();
 
-        // All query_ functions in Db uses query_filtered() as a base
-        let db_queried = db.query_range(0, 600).await.expect("Db querying failed");
+        // All query_ functions in Database uses query_filtered() as a base
+        let db_queried = db
+            .query_range(0, 600)
+            .await
+            .expect("Database querying failed");
         // Querying all for simplicity
         let we_queried = super::query_all(&db.pool)
             .await

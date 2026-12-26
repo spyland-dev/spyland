@@ -12,8 +12,8 @@
 //! (not for [`ensure_database_path`]). See more details in the specific function documentation.
 //!
 //! If you enabled the `path` feature of this crate, you can create all wrappers
-//! (like [`crate::db::Db`] or [`crate::ipc::IpcClient`]) via the `open_default()` function that
-//! opens by default path and ensure it is useable.
+//! (like [`crate::db::Database`] or [`crate::ipc::IpcClient`]) via the `open_default()` function
+//! that opens by default path and ensure it is useable.
 
 use std::env;
 use std::fs;

@@ -16,7 +16,7 @@ use spyland_core::{
 };
 use spyland_lib::{
     config::ConfigFile,
-    db::Db,
+    db::Database,
     ipc::{
         AsyncIpcConnection, AsyncIpcServer,
         protocol::{self, Request as IpcRequest, Response as IpcResponse},
@@ -34,13 +34,13 @@ pub trait Ticker {
 pub struct Daemon<C: Clock, T: Ticker> {
     session_manager: Arc<Mutex<SessionManager<C>>>,
     ticker: T,
-    db: Db,
+    db: Database,
     server: AsyncIpcServer,
 }
 
 impl<C: Clock, T: Ticker> Daemon<C, T> {
     pub async fn new(
-        mut db: Db,
+        mut db: Database,
         server: AsyncIpcServer,
         ticker: T,
         config_path: PathBuf,
@@ -124,7 +124,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
     async fn tick_handler(
         session_manager: Arc<Mutex<SessionManager<C>>>,
         mut ticker: T,
-        database: Db,
+        database: Database,
         mut shutdown: watch::Receiver<bool>,
     ) -> Result<()> {
         trace!("tick_handler()");
@@ -309,7 +309,7 @@ mod tests {
     use anyhow::Result;
     use spyland_core::manager::Clock;
     use spyland_lib::{
-        db::Db,
+        db::Database,
         ipc::{
             AsyncIpcServer, IpcClient,
             protocol::{Request, Response, ServerError, VERSION},
@@ -351,7 +351,7 @@ mod tests {
             std::fs::write(&config_path, "")?;
 
             let daemon = Daemon::new(
-                Db::open(database_path, true).await?,
+                Database::open(database_path, true).await?,
                 AsyncIpcServer::new(socket_path.clone())?,
                 TestTicker,
                 config_path,

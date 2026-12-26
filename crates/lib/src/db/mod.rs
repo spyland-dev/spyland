@@ -6,14 +6,14 @@
  */
 
 //! This module is used to work with spyland's [session](spyland_core::Session) database. Here you
-//! can find the database wrapper [`Db`].
+//! can find the database wrapper [`Database`].
 //!
 //! # Database quering
 //!
-//! [`Db`] does not publicize either the [SqlitePool] or direct SQL queries. This is a convenient
+//! [Database] does not publicize either the [SqlitePool] or direct SQL queries. This is a convenient
 //! wrapper of spyland's database.
 //!
-//! Use [`Db::query_filtered`] with the [QueryFilter] to query the sessions you need. Note that this
+//! Use [`Database::query_filtered`] with the [QueryFilter] to query the sessions you need. Note that this
 //! module is using [`SessionSql`] instead of the regular core [sessions](spyland_core::Session).
 //! They are an unwrapped representation for the SQLx compatibility. However, [`SessionSql`] and
 //! [Session](spyland_core::Session) have a pair `from()` methods that you can use to convert them.
@@ -24,7 +24,7 @@
 //! compatibility for spyland databases.
 //!
 //! The old schema versions offer a `migrate` function, which you can use to convert an old database
-//! to the next available version. [`Db`] works with old databases in read-write mode fine, but it
+//! to the next available version. [Database] works with old databases in read-write mode fine, but it
 //! never converts them automatically, so you need to do it manually (backup recommended).
 //!
 //! See [`schema`], [`SchemaVersion`], [`schema::v0`], [`schema::v0::migrate`].
@@ -32,7 +32,7 @@
 //! # Errors
 //!
 //! This module doesn't have its own error type; it is returning only [`sqlx::Error`]. However, if
-//! the `path` module is enabled, you may encounter that [`Db::open_default()`] returns
+//! the `path` module is enabled, you may encounter that [`Database::open_default()`] returns
 //! [OpenDefaultError], that sources either from [`sqlx::Error`] or from [`crate::path::PathError`].
 
 use schema::SchemaVersion;
@@ -91,7 +91,7 @@ pub struct QueryFilter {
 type Result<T> = std::result::Result<T, sqlx::Error>;
 
 /// Useful wrapper to manage database.
-pub struct Db {
+pub struct Database {
     pool: SqlitePool,
     version: SchemaVersion,
 }
@@ -116,13 +116,13 @@ pub enum OpenDefaultError {
     },
 }
 
-impl Db {
-    /// Creates [`Db`] from [`SqliteConnectOptions`].
+impl Database {
+    /// Creates [`Database`] from [`SqliteConnectOptions`].
     pub async fn with_options(options: SqliteConnectOptions) -> Result<Self> {
         Self::from_pool(SqlitePool::connect_with(options).await?).await
     }
 
-    /// Creates [`Db`] from the [`SqlitePool`].
+    /// Creates [`Database`] from the [`SqlitePool`].
     ///
     /// # Errors
     ///
@@ -144,11 +144,11 @@ impl Db {
     ///
     /// # Example
     /// ```no_run
-    /// use spyland_lib::db::Db;
+    /// use spyland_lib::db::Database;
     ///
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), sqlx::Error> {
-    /// let db = Db::open("/path/to/database.sqlite", true).await?;
+    /// let db = Database::open("/path/to/database.sqlite", true).await?;
     /// # Ok(())
     /// # }
     /// ```
@@ -180,11 +180,11 @@ impl Db {
     ///
     /// # Example
     /// ```no_run
-    /// use spyland_lib::db::Db;
+    /// use spyland_lib::db::Database;
     ///
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), sqlx::Error> {
-    /// let db = Db::open_readonly("/path/to/database.sqlite").await?;
+    /// let db = Database::open_readonly("/path/to/database.sqlite").await?;
     /// # Ok(())
     /// # }
     /// ```
@@ -320,11 +320,11 @@ impl Db {
     /// # Example
     ///
     /// ```no_run
-    /// use spyland_lib::db::{Db, SortOrder, QueryFilter};
+    /// use spyland_lib::db::{Database, SortOrder, QueryFilter};
     ///
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), sqlx::Error> {
-    /// # let mut db = Db::open("/path/to/database.sqlite", true).await?;
+    /// # let mut db = Database::open("/path/to/database.sqlite", true).await?;
     /// db.create().await?;
     ///
     /// let filter = QueryFilter {
@@ -390,12 +390,12 @@ impl Db {
     /// # Example
     /// ```
     /// use spyland_core::{Session, State};
-    /// use spyland_lib::db::Db;
+    /// use spyland_lib::db::Database;
     ///
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let temp_file = tempfile::NamedTempFile::new()?;
-    /// # let mut db = Db::open(temp_file.path(), true).await?;
+    /// # let mut db = Database::open(temp_file.path(), true).await?;
     /// db.create().await?;
     ///
     /// let session = Session {
@@ -465,12 +465,12 @@ impl Db {
     /// # Example
     /// ```
     /// use spyland_core::{Session, State};
-    /// use spyland_lib::db::Db;
+    /// use spyland_lib::db::Database;
     ///
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let temp_file = tempfile::NamedTempFile::new()?;
-    /// # let mut db = Db::open(temp_file.path(), true).await?;
+    /// # let mut db = Database::open(temp_file.path(), true).await?;
     /// db.create().await?;
     ///
     /// let mut session = Session {
