@@ -40,7 +40,7 @@ pub async fn load_sessions(
     Ok(sessions)
 }
 
-pub fn sessions(sessions: Vec<SessionEntry>, wdisplay: bool, theme: Theme) -> Result<()> {
+pub fn timeline(sessions: Vec<SessionEntry>, wdisplay: bool, theme: Theme) -> Result<()> {
     let offset = UtcOffset::current_local_offset()?;
     let date_format =
         format_description::parse("[weekday repr:short], [day] [month repr:long] [year]")?;

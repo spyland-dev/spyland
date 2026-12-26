@@ -24,8 +24,8 @@ struct Args {
 
 #[derive(Subcommand, Clone)]
 enum Command {
-    /// Shows all your sessions in a row
-    Sessions {
+    /// Display your activity in a timeline of sessions
+    Timeline {
         /// Start of the period (timestamp, date, time or datetime)
         #[arg(short = 'f', long)]
         from: Option<String>,
@@ -122,14 +122,14 @@ async fn main() -> Result<()> {
     };
 
     match args.command {
-        Command::Sessions {
+        Command::Timeline {
             from,
             to,
             limit,
             workspace,
         } => {
             let (from, to) = resolve_range(from, to, 1)?;
-            commands::timeline::sessions(
+            commands::timeline::timeline(
                 load_sessions(from, to, limit, config.aliases).await?,
                 workspace.unwrap_or(config.display_workspace),
                 config.theme,
