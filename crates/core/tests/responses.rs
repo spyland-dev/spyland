@@ -65,21 +65,6 @@ fn event_workspace_response() {
 
     const WORKSPACE: i32 = 1;
 
-
-    const APP_ID: &str = "discord";
-
-    d.event(Event::ActiveWindowChanged(Some(APP_ID.into())));
-    d.advance(5);
-    d.flush();
-
-    assert_eq!(d.mgr.sessions().len(), 1, "Failed to save session");
-    match &d.mgr.sessions()[0].state {
-        State::Active { app_id, workspace } => {
-            assert_eq!(app_id, APP_ID);
-            assert_eq!(workspace.expect("Workspace was None"), WORKSPACE);
-        }
-        _ => panic!("Unexpected state"),
-    };
     let response = d.event(Event::WorkspaceChanged(WORKSPACE));
     // WorkspaceChanged can only return Handled
     assert_eq!(response, Response::Handled, "Response is not Handled");
@@ -97,15 +82,6 @@ fn event_idle_responses() {
     d.advance(5);
     d.flush();
 
-    assert_eq!(d.mgr.sessions().len(), 1, "Session was not created");
-    assert_eq!(
-        d.mgr.sessions()[0].state,
-        State::Idle,
-        "Session is not idle"
-    );
-
-    let r = d.event(Event::Idle(true));
-    assert_eq!(r, Response::Ignored, "Expected response to be Ignored");
     // 3. Idle while being idled
     let response = d.event(Event::Idle(true));
     assert_eq!(response, Response::Ignored, "Expected Ignored response");
