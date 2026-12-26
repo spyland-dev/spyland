@@ -269,7 +269,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                                     warn!(
                                         "Attempt to reperform handshake by '{backend_name}' ({pid})"
                                     );
-                                    IpcResponse::Error(ServerError::RePerformHandshake)
+                                    IpcResponse::Error(ServerError::ReperformHandshake)
                                 }
                             }
                         }
@@ -516,7 +516,7 @@ mod tests {
 
                     assert_eq!(
                         client.read().expect("Failed to read response"),
-                        Response::Error(ServerError::RePerformHandshake),
+                        Response::Error(ServerError::ReperformHandshake),
                         "Expected a ReperformHandshake error"
                     );
                 });

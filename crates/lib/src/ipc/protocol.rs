@@ -77,7 +77,7 @@ pub enum ServerError {
     /// The client has a version that is incompatible with the server.
     ClientIncompability,
     /// An attempt to perform a [handshake](Request::Handshake) again.
-    RePerformHandshake,
+    ReperformHandshake,
     /// The client has not performed the [handshake](Request::Handshake) required to send such [Request]s.
     UnregisteredClient,
 }
