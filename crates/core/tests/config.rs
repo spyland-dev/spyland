@@ -1,3 +1,10 @@
+/*
+ *  spyland-core — session tracking engine
+ *  part of the spyland project
+ *  Copyright (C) 2026 Ilya Korobov (NonExistPlayer)
+ *  SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 mod common;
 
 use common::TestDriver;
