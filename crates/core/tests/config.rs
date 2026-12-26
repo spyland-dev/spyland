@@ -25,7 +25,7 @@ fn flush_interval_test() {
     d.event(Event::ActiveWindowChanged(Some("alacritty".into())));
     d.tick(FLUSH_INTERVAL);
 
-    assert_eq!(d.mgr.sessions().len(), 1);
+    assert_eq!(d.mgr.sessions().len(), 1, "The session must be flushed");
 }
 
 #[test]
@@ -34,16 +34,19 @@ fn ignored_applications_test() {
 
     const APP_ID: &str = "Terraria.bin.x86_64";
 
+    // 1.1. Specify the configuration.
     d.mgr.set_config(Configuration {
         ignored_applications: vec![APP_ID.into()],
         ..Default::default()
     });
 
+    // 1.2. Sending ignored app.
     d.event(Event::ActiveWindowChanged(Some(APP_ID.into())));
     d.tick(999999);
 
     d.flush();
 
+    // 1.3. Should be idle as it is default behavior.
     let session = &d.mgr.sessions()[0];
     assert_eq!(session.state, State::Idle);
 }

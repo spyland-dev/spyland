@@ -30,8 +30,7 @@ fn session_time_test() {
     d.event(Event::ActiveWindowChanged(Some("firefox".into())));
     d.tick(TIME);
     // d.flush();
-    // not needed because of automatic update()
-    // and refresh() in SessionManager
+    // assuming that flush interval is passed
 
     assert_eq!(d.mgr.sessions()[0].start, 1, "Incorrect start time");
     assert_eq!(d.mgr.sessions()[0].end, TIME, "Incorrect end time");
@@ -61,11 +60,7 @@ fn session_data_test() {
     match &d.mgr.sessions()[0].state {
         State::Active { app_id, workspace } => {
             assert_eq!(APP_ID, app_id, "app_id not matching");
-            assert_eq!(
-                WORKSPACE,
-                workspace.expect("workspace is none"),
-                "workspace not matching"
-            );
+            assert_eq!(Some(WORKSPACE), *workspace, "workspace not matching");
         }
         _ => panic!("Incorrect state"),
     }
@@ -139,8 +134,8 @@ fn unidle_test() {
 
     assert_eq!(sessions.len(), 3);
     assert_eq!(sessions[0].state, sessions[2].state);
-    assert_eq!(sessions[2].start, 11, "utc_start not matching");
-    assert_eq!(sessions[2].end, 16, "utc_end not matching");
+    assert_eq!(sessions[2].start, 11, "start not matching");
+    assert_eq!(sessions[2].end, 16, "end not matching");
 }
 
 #[test]
@@ -159,9 +154,9 @@ fn session_merge_test() {
 
         let sessions = d.mgr.sessions();
 
-        assert_eq!(sessions.len(), 1, "not one session");
-        assert_eq!(sessions[0].start, 1, "invalid utc_start");
-        assert_eq!(sessions[0].end, 1 + flush_interval * i, "invalid utc_end");
+        assert_eq!(sessions.len(), 1, "Not one session");
+        assert_eq!(sessions[0].start, 1, "Invalid start");
+        assert_eq!(sessions[0].end, 1 + flush_interval * i, "Invalid end");
     }
 }
 

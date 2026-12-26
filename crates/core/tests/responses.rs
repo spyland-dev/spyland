@@ -8,7 +8,7 @@
 mod common;
 use common::*;
 use spyland_core::{
-    Event, State,
+    Event,
     manager::{Configuration, Response},
 };
 
@@ -16,8 +16,15 @@ use spyland_core::{
 fn event_active_window_responses() {
     let mut d = TestDriver::new();
 
-    let r = d.event(Event::ActiveWindowChanged(Some("kitty".to_string())));
-    assert_eq!(r, Response::SessionCreated, "Response was not Handled");
+    // 1.1. Create a new session
+    let response = d.event(Event::ActiveWindowChanged(Some("kitty".to_string())));
+    assert_eq!(
+        response,
+        Response::SessionCreated,
+        "Response is not Handled"
+    );
+
+    // 1.2. Advance a time
     d.advance(5);
     d.flush();
     assert_eq!(
@@ -28,13 +35,21 @@ fn event_active_window_responses() {
 
     const HIDDEN_APP_ID: &str = "firefox";
 
+    // 2.1. Hide the application
     d.mgr.set_config(Configuration {
         ignored_applications: vec![HIDDEN_APP_ID.into()],
         ..Default::default()
     });
 
-    let r = d.event(Event::ActiveWindowChanged(Some(HIDDEN_APP_ID.into())));
-    assert_eq!(r, Response::Ignored, "Expected response to be Ignored");
+    // 2.2. Pass this app to active window event
+    let response = d.event(Event::ActiveWindowChanged(Some(HIDDEN_APP_ID.into())));
+    assert_eq!(
+        response,
+        Response::Ignored,
+        "Expected response to be Ignored"
+    );
+
+    // 2.3. Advance a time
     d.advance(5);
     d.flush();
     assert_eq!(
@@ -50,8 +65,6 @@ fn event_workspace_response() {
 
     const WORKSPACE: i32 = 1;
 
-    let r = d.event(Event::WorkspaceChanged(WORKSPACE));
-    assert_eq!(r, Response::Handled, "Response was not Handled");
 
     const APP_ID: &str = "discord";
 
@@ -67,14 +80,20 @@ fn event_workspace_response() {
         }
         _ => panic!("Unexpected state"),
     };
+    let response = d.event(Event::WorkspaceChanged(WORKSPACE));
+    // WorkspaceChanged can only return Handled
+    assert_eq!(response, Response::Handled, "Response is not Handled");
 }
 
 #[test]
 fn event_idle_responses() {
     let mut d = TestDriver::new();
 
-    let r = d.event(Event::Idle(true));
-    assert_eq!(r, Response::Handled, "Expected Handled response");
+    // 1. Create an idle session
+    let response = d.event(Event::Idle(true));
+    assert_eq!(response, Response::Handled, "Expected Handled response");
+
+    // 2. Flush it
     d.advance(5);
     d.flush();
 
@@ -87,31 +106,38 @@ fn event_idle_responses() {
 
     let r = d.event(Event::Idle(true));
     assert_eq!(r, Response::Ignored, "Expected response to be Ignored");
+    // 3. Idle while being idled
+    let response = d.event(Event::Idle(true));
+    assert_eq!(response, Response::Ignored, "Expected Ignored response");
 
-    let r = d.event(Event::Idle(false));
-    assert_eq!(r, Response::Handled, "Expected Handled response");
+    // 4. Natural unidling
+    let response = d.event(Event::Idle(false));
+    assert_eq!(response, Response::Handled, "Expected Handled response");
 }
 
 #[test]
 fn event_idle_sessions_responses() {
     let mut d = TestDriver::new();
 
+    // 1. Create a simple session
     d.event(Event::ActiveWindowChanged(Some("steam".into())));
     d.advance(5);
     d.flush();
 
-    let r = d.event(Event::Idle(true));
+    // 2. "Idle" the session
+    let response = d.event(Event::Idle(true));
     assert_eq!(
-        r,
+        response,
         Response::SessionIdled(true),
-        "Expected response to be Idled"
+        "Expected response to be Idled(true)"
     );
 
-    let r = d.event(Event::Idle(false));
+    // 3. "Unidle" the session
+    let response = d.event(Event::Idle(false));
     assert_eq!(
-        r,
+        response,
         Response::SessionIdled(false),
-        "Expected response to be Unidled"
+        "Expected response to be Idled(false)"
     );
 }
 
@@ -119,10 +145,13 @@ fn event_idle_sessions_responses() {
 fn event_tick_responses() {
     let mut d = TestDriver::new();
 
+    // 1. Nothing to flush
     let r = d.event(Event::Tick);
     assert_eq!(r, Response::Ignored, "Expected response to be Ignored");
 
     d.event(Event::ActiveWindowChanged(Some("kitty".into())));
+
+    // 2. Flush handled
     let r = d.event(Event::Tick);
     assert_eq!(r, Response::Handled, "Expected response to be Handled");
 }
