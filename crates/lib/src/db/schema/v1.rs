@@ -5,12 +5,17 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+//! Row representation for the current database schema.
+//!
+//! Unlike the pre-release [`crate::db::schema::v0`] representation, this schema omits
+//! `is_active`; an active session is represented by a non-null `app_id`.
+
 use spyland_core::{Session, State};
 
 /// A database representation for [`Session`].
 ///
 /// Used to convert and store [`Session`] data in SQLite.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct SessionSql {
     /// Start time in seconds
     pub start: i64,

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n                    UPDATE sessions\n                    SET start = ?1, end = ?2, app_id = ?3, workspace = ?4\n                    WHERE rowid = (SELECT MAX(rowid) FROM sessions)\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "0675f717468d0f1c1e9b6f6ddcbdec5612d71650622cb4d97ed37752668d2e82"
+}

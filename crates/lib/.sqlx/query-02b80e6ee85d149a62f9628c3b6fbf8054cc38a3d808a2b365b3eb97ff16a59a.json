@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n                    UPDATE sessions\n                    SET start = ?1, end = ?2, app_id = ?3, workspace = ?4\n                    WHERE rowid = ?5\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "02b80e6ee85d149a62f9628c3b6fbf8054cc38a3d808a2b365b3eb97ff16a59a"
+}

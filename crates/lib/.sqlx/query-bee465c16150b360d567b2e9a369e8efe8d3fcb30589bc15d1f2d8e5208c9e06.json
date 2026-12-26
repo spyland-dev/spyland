@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n                CREATE TABLE IF NOT EXISTS sessions (\n                    start INTEGER NOT NULL,\n                    end INTEGER NOT NULL,\n\n                    app_id TEXT,\n                    workspace INTEGER\n                )\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "bee465c16150b360d567b2e9a369e8efe8d3fcb30589bc15d1f2d8e5208c9e06"
+}

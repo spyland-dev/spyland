@@ -12,14 +12,16 @@ use crate::db::{Db, SessionSql};
 
 #[sqlx::test]
 async fn create_test(pool: SqlitePool) {
-    let db = Db { pool };
+    let mut db = Db::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
+
+    assert_eq!(db.version, super::schema::VERSION);
 }
 
 #[sqlx::test]
 async fn insert_test(pool: SqlitePool) {
-    let db = Db { pool };
+    let mut db = Db::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -39,7 +41,7 @@ async fn insert_test(pool: SqlitePool) {
 
 #[sqlx::test]
 async fn insert_integrity_test(pool: SqlitePool) {
-    let db = Db { pool };
+    let mut db = Db::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -61,14 +63,13 @@ async fn insert_integrity_test(pool: SqlitePool) {
 
     assert_eq!(result.rows_affected(), 1);
 
-    let result = query!("SELECT * FROM sessions")
+    let result = query!("SELECT start, end, app_id, workspace FROM sessions")
         .fetch_one(&db.pool)
         .await
         .unwrap();
 
     assert_eq!(result.start, START);
     assert_eq!(result.end, END);
-    assert!(result.is_active);
     assert_eq!(result.app_id, Some(APP_ID.into()));
     assert_eq!(result.workspace, Some(WORKSPACE as i64));
 }
@@ -95,7 +96,6 @@ fn session_mapping_test() {
 
     assert_eq!(session_sql.start, START);
     assert_eq!(session_sql.end, END);
-    assert!(session_sql.is_active);
     assert_eq!(session_sql.app_id, Some(APP_ID.into()));
     assert_eq!(session_sql.workspace, Some(WORKSPACE as i64));
 
@@ -114,7 +114,7 @@ fn session_mapping_test() {
 
 #[sqlx::test]
 async fn update_by_rowid_test(pool: SqlitePool) {
-    let db = Db { pool };
+    let mut db = Db::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -135,7 +135,6 @@ async fn update_by_rowid_test(pool: SqlitePool) {
     let updated_session = SessionSql {
         start: 1,
         end: UPDATED_END,
-        is_active: true,
         app_id: Some(UPDATED_APP_ID.into()),
         workspace: Some(1),
     };
@@ -151,7 +150,7 @@ async fn update_by_rowid_test(pool: SqlitePool) {
 
 #[sqlx::test]
 async fn update_last_test(pool: SqlitePool) {
-    let db = Db { pool };
+    let mut db = Db::from_pool(pool).await.unwrap();
 
     db.create().await.unwrap();
 
@@ -185,7 +184,6 @@ async fn update_last_test(pool: SqlitePool) {
     let updated_last = SessionSql {
         start: START,
         end: S2_END,
-        is_active: true,
         app_id: Some(APP_ID.into()),
         workspace: Some(2),
     };
@@ -203,7 +201,7 @@ async fn update_last_test(pool: SqlitePool) {
 async fn query_filtered_test(pool: SqlitePool) {
     use crate::db::{QueryFilter, SortOrder};
 
-    let db = Db { pool };
+    let mut db = Db::from_pool(pool).await.unwrap();
     db.create().await.unwrap();
 
     const S1_APP_ID: &str = "firefox";

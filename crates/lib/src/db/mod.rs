@@ -18,14 +18,16 @@
 //! They are an unwrapped representation for the SQLx compatibility. However, [`SessionSql`] and
 //! [Session](spyland_core::Session) have a pair `from()` methods that you can use to convert them.
 //!
-//! <div class="warning">
+//! # Versioning
 //!
-//! Please note that converting [`SessionSql`] to [Session](spyland_core::Session) may result in a
-//! panic if the entry is incorrect. The [`SessionSql`] is considered incorrect if
-//! [`SessionSql::is_active`] equals true, but [`SessionSql::app_id`] is `None`
-//! (function uses `unwrap()` on it).
+//! When a breaking change occurs, we need to create a separate schema version. We support backwards
+//! compatibility for spyland databases.
 //!
-//! </div>
+//! The old schema versions offer a `migrate` function, which you can use to convert an old database
+//! to the next available version. [`Db`] works with old databases in read-write mode fine, but it
+//! never converts them automatically, so you need to do it manually (backup recommended).
+//!
+//! See [`schema`], [`SchemaVersion`], [`schema::v0`], [`schema::v0::migrate`].
 //!
 //! # Errors
 //!
@@ -33,7 +35,8 @@
 //! the `path` module is enabled, you may encounter that [`Db::open_default()`] returns
 //! [OpenDefaultError], that sources either from [`sqlx::Error`] or from [`crate::path::PathError`].
 
-pub use crate::db::sessql::SessionSql;
+use schema::SchemaVersion;
+pub use schema::v1::SessionSql;
 use std::path::Path;
 #[cfg(feature = "path")]
 use thiserror::Error;
@@ -43,7 +46,7 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteQueryResult},
 };
 
-mod sessql;
+pub mod schema;
 
 #[cfg(test)]
 mod tests;
@@ -90,6 +93,7 @@ type Result<T> = std::result::Result<T, sqlx::Error>;
 /// Useful wrapper to manage database.
 pub struct Db {
     pool: SqlitePool,
+    version: SchemaVersion,
 }
 
 #[cfg(feature = "path")]
@@ -115,14 +119,20 @@ pub enum OpenDefaultError {
 impl Db {
     /// Creates [`Db`] from [`SqliteConnectOptions`].
     pub async fn with_options(options: SqliteConnectOptions) -> Result<Self> {
-        Ok(Self {
-            pool: SqlitePool::connect_with(options).await?,
-        })
+        Self::from_pool(SqlitePool::connect_with(options).await?).await
     }
 
     /// Creates [`Db`] from the [`SqlitePool`].
-    pub async fn from_pool(pool: SqlitePool) -> Self {
-        Self { pool }
+    ///
+    /// # Errors
+    ///
+    /// It uses [`schema::inspect`] to detect the version from the `pool`.
+    /// If inspecting somehow fails, it returns its error.
+    pub async fn from_pool(pool: SqlitePool) -> Result<Self> {
+        Ok(Self {
+            version: schema::inspect(&pool).await?,
+            pool,
+        })
     }
 
     /// Opens database by its path.
@@ -143,14 +153,15 @@ impl Db {
     /// # }
     /// ```
     pub async fn open(path: impl AsRef<Path>, create_if_missing: bool) -> Result<Self> {
-        Ok(Self {
-            pool: SqlitePool::connect_with(
+        Self::from_pool(
+            SqlitePool::connect_with(
                 SqliteConnectOptions::new()
                     .filename(path)
                     .create_if_missing(create_if_missing),
             )
             .await?,
-        })
+        )
+        .await
     }
 
     #[cfg(feature = "path")]
@@ -178,59 +189,96 @@ impl Db {
     /// # }
     /// ```
     pub async fn open_readonly(path: impl AsRef<Path>) -> Result<Self> {
-        Ok(Self {
-            pool: SqlitePool::connect_with(
-                SqliteConnectOptions::new().filename(path).read_only(true),
-            )
-            .await?,
-        })
+        Self::from_pool(
+            SqlitePool::connect_with(SqliteConnectOptions::new().filename(path).read_only(true))
+                .await?,
+        )
+        .await
     }
 
     /// Creates table if not exists.
-    pub async fn create(&self) -> Result<()> {
-        query!(
-            "
-            CREATE TABLE IF NOT EXISTS sessions (
-                start INTEGER NOT NULL,
-                end INTEGER NOT NULL,
-
-                is_active BOOLEAN NOT NULL,
-
-                app_id TEXT,
-                workspace INTEGER
-            )
-            ",
+    ///
+    /// It requires a mutable self because if it initializes the SQL table,
+    /// then it needs to define the version in its internal state.
+    pub async fn create(&mut self) -> Result<()> {
+        let has_sessions: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                SELECT 1
+                FROM sqlite_schema
+                WHERE type = 'table' AND name = 'sessions'
+            )",
         )
-        .fetch_all(&self.pool)
+        .fetch_one(&self.pool)
         .await?;
+
+        if !has_sessions {
+            let mut tx = self.pool.begin().await?;
+
+            query!(
+                // still needs IF NOT EXISTS because of compile-time checks
+                "
+                CREATE TABLE IF NOT EXISTS sessions (
+                    start INTEGER NOT NULL,
+                    end INTEGER NOT NULL,
+
+                    app_id TEXT,
+                    workspace INTEGER
+                )
+                ",
+            )
+            .execute(&mut *tx)
+            .await?;
+
+            query!("PRAGMA user_version = 1").execute(&mut *tx).await?;
+
+            tx.commit().await?;
+
+            // Use this hard-coded value to ensure that we change
+            // this method manually when we create a new version.
+            self.version = SchemaVersion::NoisaV1;
+        };
 
         Ok(())
     }
 
     /// Inserts [`SessionSql`] to the table.
     pub async fn insert(&self, session: SessionSql) -> Result<SqliteQueryResult> {
-        let result = query!(
-            "
-            INSERT INTO sessions (start, end, is_active, app_id, workspace)
-            VALUES (?1, ?2, ?3, ?4, ?5)
-            ",
-            session.start,
-            session.end,
-            session.is_active,
-            session.app_id,
-            session.workspace,
-        )
-        .execute(&self.pool)
-        .await?;
-
-        Ok(result)
+        match self.version {
+            SchemaVersion::PreReleaseV0 => schema::v0::insert(&session.into(), &self.pool).await,
+            _ => {
+                query!(
+                    "
+                    INSERT INTO sessions (start, end, app_id, workspace)
+                    VALUES (?1, ?2, ?3, ?4)
+                    ",
+                    session.start,
+                    session.end,
+                    session.app_id,
+                    session.workspace,
+                )
+                .execute(&self.pool)
+                .await
+            }
+        }
     }
 
     /// Returns all elements from the table.
     pub async fn query_all(&self) -> Result<Vec<SessionSql>> {
-        query_as!(SessionSql, "SELECT * FROM sessions")
-            .fetch_all(&self.pool)
-            .await
+        match self.version {
+            SchemaVersion::PreReleaseV0 => Ok(schema::v0::query_all(&self.pool)
+                .await?
+                .into_iter()
+                .map(schema::v0::SessionSql::into)
+                .collect()),
+            _ => {
+                query_as!(
+                    SessionSql,
+                    "SELECT start, end, app_id, workspace FROM sessions"
+                )
+                .fetch_all(&self.pool)
+                .await
+            }
+        }
     }
 
     /// Returns all elements from the table that intersect with the specified range.
@@ -276,7 +324,7 @@ impl Db {
     ///
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), sqlx::Error> {
-    /// # let db = Db::open("/path/to/database.sqlite", true).await?;
+    /// # let mut db = Db::open("/path/to/database.sqlite", true).await?;
     /// db.create().await?;
     ///
     /// let filter = QueryFilter {
@@ -308,7 +356,7 @@ impl Db {
         query_as!(
             SessionSql,
             r#"
-            SELECT start, end, is_active, app_id, workspace
+            SELECT start, end, app_id, workspace
             FROM sessions
             WHERE (?1 IS NULL OR end >= ?1)
               AND (?2 IS NULL OR start <= ?2)
@@ -347,7 +395,7 @@ impl Db {
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let temp_file = tempfile::NamedTempFile::new()?;
-    /// # let db = Db::open(temp_file.path(), true).await?;
+    /// # let mut db = Db::open(temp_file.path(), true).await?;
     /// db.create().await?;
     ///
     /// let session = Session {
@@ -384,23 +432,27 @@ impl Db {
         rowid: i64,
         session: SessionSql,
     ) -> Result<SqliteQueryResult> {
-        let result = query!(
-            "
-            UPDATE sessions
-            SET start = ?1, end = ?2, is_active = ?3, app_id = ?4, workspace = ?5
-            WHERE rowid = ?6
-            ",
-            session.start,
-            session.end,
-            session.is_active,
-            session.app_id,
-            session.workspace,
-            rowid,
-        )
-        .execute(&self.pool)
-        .await?;
-
-        Ok(result)
+        match self.version {
+            SchemaVersion::PreReleaseV0 => {
+                schema::v0::update(&session.into(), Some(rowid), &self.pool).await
+            }
+            _ => {
+                query!(
+                    "
+                    UPDATE sessions
+                    SET start = ?1, end = ?2, app_id = ?3, workspace = ?4
+                    WHERE rowid = ?5
+                    ",
+                    session.start,
+                    session.end,
+                    session.app_id,
+                    session.workspace,
+                    rowid,
+                )
+                .execute(&self.pool)
+                .await
+            }
+        }
     }
 
     /// Updates the last (most recent) session entry.
@@ -418,7 +470,7 @@ impl Db {
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let temp_file = tempfile::NamedTempFile::new()?;
-    /// # let db = Db::open(temp_file.path(), true).await?;
+    /// # let mut db = Db::open(temp_file.path(), true).await?;
     /// db.create().await?;
     ///
     /// let mut session = Session {
@@ -441,21 +493,30 @@ impl Db {
     /// # }
     /// ```
     pub async fn update_last(&self, session: SessionSql) -> Result<SqliteQueryResult> {
-        let result = query!(
-            "
-            UPDATE sessions
-            SET start = ?1, end = ?2, is_active = ?3, app_id = ?4, workspace = ?5
-            WHERE rowid = (SELECT MAX(rowid) FROM sessions)
-            ",
-            session.start,
-            session.end,
-            session.is_active,
-            session.app_id,
-            session.workspace,
-        )
-        .execute(&self.pool)
-        .await?;
+        match self.version {
+            SchemaVersion::PreReleaseV0 => {
+                schema::v0::update(&session.into(), None, &self.pool).await
+            }
+            _ => {
+                query!(
+                    "
+                    UPDATE sessions
+                    SET start = ?1, end = ?2, app_id = ?3, workspace = ?4
+                    WHERE rowid = (SELECT MAX(rowid) FROM sessions)
+                    ",
+                    session.start,
+                    session.end,
+                    session.app_id,
+                    session.workspace,
+                )
+                .execute(&self.pool)
+                .await
+            }
+        }
+    }
 
-        Ok(result)
+    /// Getter for current schema version.
+    pub fn version(&self) -> &SchemaVersion {
+        &self.version
     }
 }

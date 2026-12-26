@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT * FROM sessions",
+  "query": "SELECT start, end, app_id, workspace FROM sessions",
   "describe": {
     "columns": [
       {
@@ -14,18 +14,13 @@
         "type_info": "Integer"
       },
       {
-        "name": "is_active",
-        "ordinal": 2,
-        "type_info": "Bool"
-      },
-      {
         "name": "app_id",
-        "ordinal": 3,
+        "ordinal": 2,
         "type_info": "Text"
       },
       {
         "name": "workspace",
-        "ordinal": 4,
+        "ordinal": 3,
         "type_info": "Integer"
       }
     ],
@@ -35,10 +30,9 @@
     "nullable": [
       false,
       false,
-      false,
       true,
       true
     ]
   },
-  "hash": "d130c416e56962ab334ee1b4ca77369a4c35dbc1cf31279f7ed4d418ed75aabb"
+  "hash": "8c3a228a09109540068956d237b8ede5985e6c7eb75c38cdfc9ef5249857b3de"
 }

@@ -40,7 +40,7 @@ pub struct Daemon<C: Clock, T: Ticker> {
 
 impl<C: Clock, T: Ticker> Daemon<C, T> {
     pub async fn new(
-        db: Db,
+        mut db: Db,
         server: AsyncIpcServer,
         ticker: T,
         config_path: PathBuf,
