@@ -13,17 +13,12 @@ use spyland_core::manager::{Clock, Configuration, Response, SessionManager};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-#[derive(Clone, Copy)]
-pub struct FakeClock {
-    pub now: i64,
-}
-
 #[derive(Clone)]
-pub struct SharedClock(pub Rc<RefCell<FakeClock>>);
+pub struct SharedClock(pub Rc<RefCell<i64>>);
 
 impl Clock for SharedClock {
     fn now(&self) -> i64 {
-        self.0.borrow().now
+        *self.0.borrow()
     }
 }
 
@@ -34,7 +29,7 @@ pub struct TestDriver {
 
 impl TestDriver {
     pub fn new() -> Self {
-        let clock = SharedClock(Rc::new(RefCell::new(FakeClock { now: 1 })));
+        let clock = SharedClock(Rc::new(RefCell::new(1)));
         let mut mgr = SessionManager::new(clock.clone());
 
         mgr.set_config(Configuration {
@@ -46,12 +41,12 @@ impl TestDriver {
     }
 
     pub fn tick(&mut self, t: i64) {
-        self.clock.0.borrow_mut().now = t;
+        *self.clock.0.borrow_mut() = t;
         self.mgr.handle_event(Event::Tick);
     }
 
     pub fn advance(&mut self, t: i64) {
-        self.clock.0.borrow_mut().now += t;
+        *self.clock.0.borrow_mut() += t;
         self.mgr.handle_event(Event::Tick);
     }
 
