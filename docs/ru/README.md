@@ -13,7 +13,7 @@
 
 ## Особенности
 
-- **Локальное хранилище**: Все данные хранятся локально в `$XDG_STATE_HOME/spyland/sessions.sqlite`
+- **Локальное хранилище**: Все данные хранятся локально
 - **Минимальное потребление**: < 1% ЦП, ~8 МБ ОЗУ (spylandd)
 - **Расширяемый**: Архитектура на основе backend-ов позволяет добавлять поддержку новых композиторов
 - **Полностью на Rust**: Безопасность памяти и высокая производительность
@@ -55,6 +55,7 @@ nix profile add github:spyland-dev/spyland#daemon
 
 ```nix
 {
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs";
   inputs.spyland.url = "github:spyland-dev/spyland";
 
   outputs = inputs@{ nixpkgs, ... }: {
@@ -69,14 +70,40 @@ nix profile add github:spyland-dev/spyland#daemon
 }
 ```
 
-В конфигурации NixOS включите CLI и демон. Если вы используете композитор
-niri, также включите его бэкэнд:
+В конфигурации NixOS включите CLI и демон.
 
 ```nix
 {
   programs.spyland.enable = true;
   services.spylandd.enable = true;
-  services.spylandd.backends.niri.enable = true; # только для композитора niri
+}
+```
+
+## Бэкэнды
+
+Для поддержки нескольких композиторов, существует система бэкэндов. Бэкэнд — отдельная программа,
+которая связывается с нужным композитором и по Unix-сокету транслирует события spyland демону.
+Бэкэнды обеспечивают поддержку Wayland-композиторов этому проекту.
+
+### Niri-бэкэнд
+
+На данный момент, существует единственный бэкэнд для композитора niri,
+который находится в этом же репозитории.
+
+Установите его из исходного кода:
+
+```bash
+git clone https://github.com/spyland-dev/spyland
+cd spyland
+cargo install --path ./crates/niri
+```
+
+Или используя Nix-flake (см. установку выше):
+
+```nix
+{
+  services.spylandd.enable = true;
+  services.spylandd.backends.niri.enable = true;
 }
 ```
 

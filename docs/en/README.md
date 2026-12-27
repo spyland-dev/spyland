@@ -13,7 +13,7 @@ It includes a Unix daemon, CLI application, and a library with a public API.
 
 ## Features
 
-- **Local storage**: All data is stored locally at `$XDG_STATE_HOME/spyland/sessions.sqlite`
+- **Local storage**: All data is stored locally
 - **Minimal resource usage**: < 1% CPU, ~8 MB RAM (spylandd)
 - **Easily extensible**: Backend-based architecture allows adding support for new compositors
 - **Written in Rust**: Memory safety and high performance
@@ -55,6 +55,7 @@ configuration's `modules` list:
 
 ```nix
 {
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs";
   inputs.spyland.url = "github:spyland-dev/spyland";
 
   outputs = inputs@{ nixpkgs, ... }: {
@@ -69,14 +70,39 @@ configuration's `modules` list:
 }
 ```
 
-Enable the CLI and daemon in your NixOS configuration. If you use the niri
-compositor, enable its backend as well:
+Enable the CLI and daemon in your NixOS configuration.
 
 ```nix
 {
   programs.spyland.enable = true;
   services.spylandd.enable = true;
-  services.spylandd.backends.niri.enable = true; # only for the niri compositor
+}
+```
+
+## Backends
+
+To support multiple compositors, there is a backend system. The backend is a separate program that
+connects to the target compositor and translates events to the spyland daemon. Backends make this
+project support Wayland-compositors.
+
+### Backend for niri
+
+At this moment, the single backend that exists is for the 'niri' compositor.
+
+Install it from the source code:
+
+```bash
+git clone https://github.com/spyland-dev/spyland
+cd spyland
+cargo install --path ./crates/niri
+```
+
+Or using Nix-flake (see installation above):
+
+```nix
+{
+  services.spylandd.enable = true;
+  services.spylandd.backends.niri.enable = true;
 }
 ```
 

@@ -140,7 +140,7 @@ Format `use` imports however you find convenient — as long as `rustfmt` is sat
 
 ## Tests
 
-**This is critical!** `spyland` is developed with the requirement
+**This is important!** `spyland` is developed with the requirement
 that all new code must be tested.
 
 Every new feature requires tests.
@@ -217,12 +217,28 @@ without understanding — your PR may be rejected.
 
 # Commits
 
-Commit names must follow
-[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+Commit names must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 
 ```
 type(scope): description
 ```
+
+The title should describe not what the commit changed, but what it introduces.
+
+It is allowed (though not required) to specify multiple scopes if a commit introduces significant
+changes to each of those areas. If you have only modified a couple of lines of code in another
+scope, if you, for example, are fixing some compile errors, you should not include that scope.
+
+Available types:
+- `fix`: Fixing an error or bug
+- `refactor`: Code refactoring or any changing
+- `feat`: New functionality
+- `style`: Changing code styling, but not its behavior
+- `chore`: Small boring stuff
+- `perf`: Code optimizations
+- `build`: Changes in Cargo, Nix, or `justfile` that affect build or environment
+- `docs`: Documentation changes here, or in the code (does not apply to comments)
+- `ci`: Updating CI configuration
 
 # Documentation
 
@@ -236,9 +252,8 @@ let mut d = TestDriver::new();
 
 d.event(Event::ActiveWindowChanged(Some("firefox".into())));
 d.tick(30);
-// d.update_and_flush();
-// not needed because of automatic update()
-// and update() in SessionManager
+// d.flush();
+// assuming flush already did happen automatically
 ```
 
 Incorrect example:
@@ -246,7 +261,7 @@ Incorrect example:
 let mut d = TestDriver::new();
 
 d.event(Event::ActiveWindowChanged(Some("firefox".into())));
-d.update_and_flush(); // explicit flushes
+d.flush(); // explicit flushing
 ```
 
 For important comments, use prefixes:
