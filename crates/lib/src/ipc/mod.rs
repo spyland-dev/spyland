@@ -28,6 +28,7 @@ use std::{
     io::BufReader,
     os::unix::net::{UnixListener, UnixStream},
     path::PathBuf,
+    time::Duration,
 };
 use thiserror::Error;
 
@@ -65,6 +66,10 @@ pub enum IpcError {
         #[from]
         source: crate::path::PathError,
     },
+
+    /// Ping reached the duration deadline.
+    #[error("ping reached timeout")]
+    PingTimeout,
 }
 
 type Result<T> = std::result::Result<T, IpcError>;
@@ -221,30 +226,89 @@ impl IpcClient {
         self.read()
     }
 
-    /// Tries to ping server.
+    /// Tries to ping server within two seconds. If you want change timeout
+    /// see [`Self::ping_with_timeout`].
     ///
     /// # Example
-    /// ```ignore
-    /// #use spyland_lib::ipc::IpcError;
-    /// #fn main() -> Result<(), IpcError> {
-    /// let client = IpcClient::new();
+    /// ```no_run
+    /// use spyland_lib::ipc::IpcClient;
+    ///
+    /// # fn main() -> Result<(), spyland_lib::ipc::IpcError> {
+    /// let mut client = IpcClient::new("/path/to/socket.sock".into())?;
     ///
     /// if let Ok(true) = client.ping() {
     ///     println!("Server pings successfully.");
     /// } else {
-    ///     println!("Some error has occurred.");
-    /// }
-    /// #}
+    ///     eprintln!("Some error has occurred.");
+    /// };
+    /// # Ok(())
+    /// # }
     /// ```
+    ///
+    /// # Returns
+    ///
+    /// The function returns [`bool`], which is a comparison of the given response and
+    /// [`Response::Pong`]. If they do not match, it returns `false`.
     ///
     /// # Errors
     ///
     /// Returns an error if either [`serde_json`] is serializing/deserializing
-    /// ([`crate::ipc::IpcError::SerdeJsonError`]) or writing to/reading from the stream
-    /// ([`crate::ipc::IpcError::IoOperationFailed`]) fails.
+    /// ([`IpcError::SerdeJsonError`]) or writing to/reading from the stream
+    /// ([`IpcError::IoOperationFailed`]) fails. Also may return [`IpcError::PingTimeout`]
+    /// if read fails to complete in time.
     pub fn ping(&mut self) -> Result<bool> {
-        let response = self.send_with_response(Request::Ping)?;
+        self.ping_with_timeout(Duration::from_secs(2))
+    }
 
-        Ok(response == Response::Pong)
+    /// Tries to ping the server within the specified timeout.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use std::time::Duration;
+    /// use spyland_lib::ipc::IpcClient;
+    ///
+    /// # fn main() -> Result<(), spyland_lib::ipc::IpcError> {
+    /// let mut client = IpcClient::new("/path/to/socket.sock".into())?;
+    ///
+    /// if let Ok(true) = client.ping_with_timeout(Duration::from_secs(1)) {
+    ///     println!("Server pings successfully.");
+    /// } else {
+    ///     eprintln!("Some error has occurred.");
+    /// };
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Returns
+    ///
+    /// The function returns [`bool`], which is a comparison of the given response and
+    /// [`Response::Pong`]. If they do not match, it returns `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either [`serde_json`] is serializing/deserializing
+    /// ([`IpcError::SerdeJsonError`]) or writing to/reading from the stream
+    /// ([`IpcError::IoOperationFailed`]) fails. Also may return [`IpcError::PingTimeout`]
+    /// if read fails to complete in time.
+    pub fn ping_with_timeout(&mut self, timeout: Duration) -> Result<bool> {
+        self.send(Request::Ping)?;
+
+        let previous = self.stream().read_timeout()?;
+        self.stream().set_read_timeout(Some(timeout))?;
+
+        let result = self.read();
+
+        self.stream().set_read_timeout(previous)?;
+
+        use std::io::ErrorKind;
+        match result {
+            Ok(response) => Ok(response == Response::Pong),
+            Err(IpcError::IoOperationFailed { source })
+                if matches!(source.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) =>
+            {
+                Err(IpcError::PingTimeout)
+            }
+            Err(error) => Err(error),
+        }
     }
 }

@@ -11,6 +11,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use std::path::PathBuf;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
+use tokio::time::{Duration, timeout};
 
 async fn send<T: Serialize>(stream: &mut UnixStream, serializable: T) -> Result<()> {
     let mut json = serde_json::to_vec(&serializable)?;
@@ -203,14 +204,34 @@ impl AsyncIpcClient {
         self.read().await
     }
 
-    /// Sends [`Request::Ping`] and reports whether the daemon responded with
-    /// [`Response::Pong`].
+    /// Tries to ping a server within two seconds timeout.
+    ///
+    /// # Returns
+    ///
+    /// The function returns [`bool`], which is a comparison of the given response and
+    /// [`Response::Pong`]. If they do not match, it returns `false`.
     ///
     /// # Errors
     ///
     /// Returns an error if sending the ping or reading the response fails.
     pub async fn ping(&mut self) -> Result<bool> {
-        let response = self.send_with_response(Request::Ping).await?;
+        self.ping_with_timeout(Duration::from_secs(2)).await
+    }
+
+    /// Tries to ping a server within specified timeout.
+    ///
+    /// # Returns
+    ///
+    /// The function returns [`bool`], which is a comparison of the given response and
+    /// [`Response::Pong`]. If they do not match, it returns `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if sending the ping or reading the response fails.
+    pub async fn ping_with_timeout(&mut self, duration: Duration) -> Result<bool> {
+        let response = timeout(duration, self.send_with_response(Request::Ping))
+            .await
+            .map_err(|_| super::IpcError::PingTimeout)??;
 
         Ok(response == Response::Pong)
     }
