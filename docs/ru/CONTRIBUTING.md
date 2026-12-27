@@ -217,6 +217,55 @@ match &d.mgr.sessions()[0].state {
 
 Если мы обнаружим, что код явно сгенерирован ИИ без понимания — PR может быть отклонён.
 
+# Разработка бэкэндов
+
+Бэкэнды это программы связывающие Wayland-композитор и демон `spylandd`. Общение бэкэнда и демона
+осуществляется Unix-сокетом. Для подробности IPC, смотрите документацию модуля `ipc::protocol` из
+`spyland-lib`.
+
+Обычно бэкэнды должны писаться на Rust, с использованием `spyland_lib` (в частности модуля `ipc`).
+Но IPC по Unix-сокету не ограничено одним лишь Rust-ом со `spyland-lib`, так что вы можете написать
+бэкэнд и на другом языке, если вам это угодно.
+
+Сначала, подключитесь к сокету spyland, и отправьте рукопожаите. Затем при успехе, подключиться к
+самому композитору.
+
+Пример:
+
+```rust
+use anyhow::bail;
+use log::info;
+use spyland_lib::ipc::protocol;
+
+let client = IpcClient::open_default()?;     // открываем соединение с сокетом
+
+let response = client
+    .send_with_response(Request::Handshake {
+        protocol_version: protocol::VERSION, // прикрепляем используемую версию
+        backend_name: "niri".into(),         // и название бэкэнда
+    })?;
+
+match response {
+    Response::HandshakeSuccessful => {
+        info!("Server accepted the connection");
+    }
+
+    Response::Error(error) => {
+        bail!("Server returned an error: ({error:?})");
+    }
+
+    _ => {
+        bail!("Unexpected response from the server");
+    }
+};
+```
+
+Обработайте ответ как показано выше, если демон отказал, то
+продолжать работу бессмысленно — верните ошибку.
+
+После всего проделанного, нужно в бесконечном цикле слушать события композитора и отправлять
+соответствующий `spyland_core::Event` демону.
+
 # Коммиты
 
 Названия коммитов должны следовать

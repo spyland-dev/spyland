@@ -106,6 +106,10 @@ Or using Nix-flake (see installation above):
 }
 ```
 
+### Development
+
+If you want to develop a backend for your compositor, see [CONTRIBUTING](./CONTRIBUTING.md).
+
 ## Project Structure
 
 ```
