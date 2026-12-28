@@ -37,7 +37,7 @@ enum Command {
         limit: Option<i64>,
         /// Enable workspace displaying
         #[arg(short = 'W', long)]
-        workspace: Option<bool>,
+        workspace: bool,
     },
     /// Shows your total screen time
     Time {
@@ -49,13 +49,13 @@ enum Command {
         to: Option<String>,
         /// Sort ascending
         #[arg(short = 'A', long)]
-        ascending: Option<bool>,
-        /// Sort by time
-        #[arg(short = 'T', long)]
-        by_time: Option<bool>,
+        ascending: bool,
+        /// Sort alphabetically
+        #[arg(short = 'B', long)]
+        alphabetically: bool,
         /// Enable workspace displaying
         #[arg(short = 'W', long)]
-        workspace: Option<bool>,
+        workspace: bool,
     },
     /// Shows a simple visual overview of your activity
     Overview {
@@ -136,7 +136,7 @@ async fn main() -> Result<()> {
             let (from, to) = resolve_range(from, to, 1)?;
             commands::timeline::timeline(
                 load_sessions(from, to, limit, config.aliases).await?,
-                workspace.unwrap_or(config.display_workspace),
+                workspace,
                 config.theme,
             )
         }
@@ -144,7 +144,7 @@ async fn main() -> Result<()> {
             from,
             to,
             ascending,
-            by_time,
+            alphabetically,
             workspace,
         } => {
             let (from, to) = resolve_range(from, to, 7)?;
@@ -154,14 +154,14 @@ async fn main() -> Result<()> {
                 load_time_data(
                     from,
                     to,
-                    ascending.unwrap_or(config.sort_ascending),
-                    by_time.unwrap_or(config.sort_by_time),
-                    workspace.unwrap_or(config.display_workspace),
+                    ascending,
+                    !alphabetically,
+                    workspace,
                     config.groups,
                     config.aliases,
                 )
                 .await?,
-                workspace.unwrap_or(config.display_workspace),
+                workspace,
                 config.theme,
             )
         }
