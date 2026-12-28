@@ -227,6 +227,13 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
 
         let mut registered: Option<bool> = None;
 
+        use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
+
+        let pid = match getsockopt(conn.stream(), PeerCredentials) {
+            Ok(cred) => cred.pid().to_string(),
+            Err(e) => e.desc().to_owned(),
+        };
+
         loop {
             match conn.read().await {
                 Ok(request) => {
@@ -235,44 +242,33 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                         IpcRequest::Handshake {
                             protocol_version,
                             backend_name,
-                        } => {
-                            use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
-
-                            let pid = match getsockopt(conn.stream(), PeerCredentials) {
-                                Ok(cred) => cred.pid().to_string(),
-                                Err(e) => e.desc().to_owned(),
-                            };
-
-                            match registered {
-                                None => match protocol_version <= protocol::VERSION {
-                                    true => {
-                                        info!(
-                                            "The '{backend_name}' ({pid}) backend is accepted! Protocol version: {protocol_version}"
-                                        );
-
-                                        registered = Some(true);
-
-                                        IpcResponse::HandshakeSuccessful
-                                    }
-                                    false => {
-                                        warn!(
-                                            "The '{backend_name}' ({pid}) backend was rejected due to version incompatibility.",
-                                        );
-                                        debug!("{protocol_version} > {}", protocol::VERSION);
-
-                                        registered = Some(false);
-
-                                        IpcResponse::Error(ServerError::ClientIncompability)
-                                    }
-                                },
-                                Some(_) => {
-                                    warn!(
-                                        "Attempt to reperform handshake by '{backend_name}' ({pid})"
+                        } => match registered {
+                            None => match protocol_version <= protocol::VERSION {
+                                true => {
+                                    info!(
+                                        "The '{backend_name}' ({pid}) backend is accepted! Protocol version: {protocol_version}"
                                     );
-                                    IpcResponse::Error(ServerError::ReperformHandshake)
+
+                                    registered = Some(true);
+
+                                    IpcResponse::HandshakeSuccessful
                                 }
+                                false => {
+                                    warn!(
+                                        "The '{backend_name}' ({pid}) backend was rejected due to version incompatibility.",
+                                    );
+                                    debug!("{protocol_version} > {}", protocol::VERSION);
+
+                                    registered = Some(false);
+
+                                    IpcResponse::Error(ServerError::ClientIncompability)
+                                }
+                            },
+                            Some(_) => {
+                                warn!("Attempt to reperform handshake by '{backend_name}' ({pid})");
+                                IpcResponse::Error(ServerError::ReperformHandshake)
                             }
-                        }
+                        },
                         IpcRequest::Event(event) => {
                             if registered.is_some_and(|r| r /* == true */) {
                                 IpcResponse::EventResponse(
@@ -289,7 +285,35 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                         .context("Failed to send response")?;
                 }
                 Err(err) => {
-                    warn!("Read failed: '{err:#}'. Connection will be shutdown.");
+                    use spyland_lib::ipc::IpcError;
+
+                    match err {
+                        IpcError::IoOperationFailed { source } => warn!(
+                            "I/O reading from {pid} failed: {source:#}. The connection will be closed."
+                        ),
+
+                        IpcError::SerdeJsonError { source } => {
+                            // yes, i know that there is .classify() method, but for pattern
+                            // matching it requires serde_json types, which requires add unnecessary
+                            // dependency
+                            if source.is_eof() {
+                                debug!("Received EOF by {pid}. Assuming the connection is closed.");
+                            } else if source.is_syntax() {
+                                warn!(
+                                    "Received unvaild JSON by {pid}. The connection will be closed."
+                                );
+                            } else if source.is_data() {
+                                warn!(
+                                    "Serialization of received by {pid} JSON failed. The connection will be closed."
+                                );
+                            } else {
+                                unreachable!("serde_json should not return I/O errors");
+                            }
+                        }
+
+                        _ => unreachable!("Any other error should not be returned here"),
+                    };
+
                     if registered.is_some_and(|r| r /* == true */) {
                         session_manager
                             .lock()
