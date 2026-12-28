@@ -56,6 +56,12 @@ pub struct Theme {
     pub timeline_session_duration_sensitivity: u64,
     pub timestats_total_time_sensitivity: u64,
     pub timestats_idle_time_sensitivity: u64,
+
+    pub status_good: Color,
+    pub status_warning: Color,
+    pub status_error: Color,
+    pub status_additional_message: Color,
+    pub status_unreachable: Color,
 }
 
 impl Default for Theme {
@@ -68,6 +74,11 @@ impl Default for Theme {
             timeline_session_duration_sensitivity: 30,
             timestats_total_time_sensitivity: 6 * 60,
             timestats_idle_time_sensitivity: 4 * 60,
+            status_good: Color::Green,
+            status_error: Color::Red,
+            status_warning: Color::Yellow,
+            status_additional_message: Color::DarkBlue,
+            status_unreachable: Color::DarkGrey,
         }
     }
 }

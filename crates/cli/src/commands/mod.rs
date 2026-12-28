@@ -6,5 +6,6 @@
  */
 
 pub mod overview;
+pub mod status;
 pub mod timeline;
 pub mod timestats;

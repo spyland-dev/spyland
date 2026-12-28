@@ -66,6 +66,10 @@ enum Command {
         #[arg(short = 'd', long = "division", default_value = TimeDivision::Daily)]
         time_division: TimeDivision,
     },
+    Status {
+        #[arg(short, long)]
+        brief: bool,
+    },
 }
 
 use anyhow::Result;
@@ -78,6 +82,7 @@ mod utils;
 use crate::{
     commands::{
         overview::{TimeDivision, divide_time},
+        status::{self, fetch_status},
         timeline::load_sessions,
         timestats::load_time_data,
     },
@@ -208,6 +213,14 @@ async fn main() -> Result<()> {
                 time_division,
                 config.theme,
             )
+        }
+        Command::Status { brief } => {
+            if !brief {
+                status::status(fetch_status().await?, config.theme);
+            } else {
+                status::status_brief(fetch_status().await?, config.theme);
+            }
+            Ok(())
         }
     }
 }

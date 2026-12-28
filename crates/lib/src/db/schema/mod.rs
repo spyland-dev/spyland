@@ -13,7 +13,7 @@
 //! or perform a migration.
 
 /// A database schema version identified by its `PRAGMA user_version` value.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SchemaVersion {
     /// The database contains an unrecognized version marker.
     Unknown = -1,
