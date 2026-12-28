@@ -33,10 +33,10 @@ enum Command {
         #[arg(short = 't', long)]
         to: Option<String>,
         /// Maximum number of sessions to display.
-        #[arg(short = 'L', long)]
+        #[arg(short = 'l', long)]
         limit: Option<i64>,
         /// Enable workspace displaying
-        #[arg(short = 'W', long)]
+        #[arg(short = 'w', long)]
         workspace: bool,
     },
     /// Shows your total screen time
@@ -48,13 +48,13 @@ enum Command {
         #[arg(short = 't', long)]
         to: Option<String>,
         /// Sort ascending
-        #[arg(short = 'A', long)]
+        #[arg(short = 'a', long)]
         ascending: bool,
         /// Sort alphabetically
-        #[arg(short = 'B', long)]
+        #[arg(short = 'b', long)]
         alphabetically: bool,
         /// Enable workspace displaying
-        #[arg(short = 'W', long)]
+        #[arg(short = 'w', long)]
         workspace: bool,
     },
     /// Shows a simple visual overview of your activity
