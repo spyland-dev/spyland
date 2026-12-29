@@ -1,7 +1,21 @@
-{ config, lib, pkgs, defaultCliPkg, defaultNiriPkg, defaultDaemonPkg, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  defaultCliPkg,
+  defaultNiriPkg,
+  defaultDaemonPkg,
+  ...
+}:
 
 let
-  inherit (lib) mkEnableOption mkIf mkOption mkMerge types;
+  inherit (lib)
+    mkEnableOption
+    mkIf
+    mkOption
+    mkMerge
+    types
+    ;
 
   ccfg = config.programs.spyland;
   dcfg = config.services.spylandd;
@@ -36,7 +50,14 @@ in
     };
 
     logLevel = mkOption {
-      type = types.enum [ "trace" "debug" "info" "warn" "error" "off" ];
+      type = types.enum [
+        "trace"
+        "debug"
+        "info"
+        "warn"
+        "error"
+        "off"
+      ];
       default = "info";
       description = "Log level passed to spylandd and backends.";
     };
@@ -65,7 +86,8 @@ in
       configToml = toml.generate "spyland.toml" (
         (lib.optionalAttrs ccfg.enable {
           frontend.cli = ccfg.settings;
-        }) // (lib.optionalAttrs dcfg.enable {
+        })
+        // (lib.optionalAttrs dcfg.enable {
           core = dcfg.coreOptions;
         })
       );
@@ -81,11 +103,11 @@ in
       })
 
       (mkIf ncfg.enable {
-	systemd.user.units = {
-	  "spyland-backend-niri.service" = {
-	    text = builtins.readFile ../services/spyland-backend-niri.service;
-	    wantedBy = [ "spyland-backends.target" ];
-	  };
+        systemd.user.units = {
+          "spyland-backend-niri.service" = {
+            text = builtins.readFile ../services/spyland-backend-niri.service;
+            wantedBy = [ "spyland-backends.target" ];
+          };
 
           "spyland-backend-niri.service.d/override.conf".text = ''
             [Service]
@@ -93,7 +115,7 @@ in
             ExecStart=
             ExecStart=${ncfg.package}/bin/spyland-backend-niri
           '';
-	};
+        };
       })
 
       (mkIf dcfg.enable {

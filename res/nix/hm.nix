@@ -1,7 +1,18 @@
-{ lib, pkgs, config, defaultPkg, ... }:
+{
+  lib,
+  pkgs,
+  config,
+  defaultPkg,
+  ...
+}:
 
 let
-  inherit (lib) mkEnableOption mkIf mkOption types;
+  inherit (lib)
+    mkEnableOption
+    mkIf
+    mkOption
+    types
+    ;
 
   cfg = config.programs.spyland;
 
@@ -18,8 +29,8 @@ let
     nativeBuildInputs = [ pkgs.makeWrapper ];
 
     postBuild = ''
-      wrapProgram $out/bin/spyland \
-	--set-default SPYLAND_CONFIG ${configToml}
+            wrapProgram $out/bin/spyland \
+      	--set-default SPYLAND_CONFIG ${configToml}
     '';
   };
 in

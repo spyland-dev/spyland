@@ -4,7 +4,8 @@ let
   craneLib = crane.mkLib pkgs;
   src = pkgs.lib.cleanSourceWith {
     src = ../..;
-    filter = path: type:
+    filter =
+      path: type:
       let
         pathString = toString path;
         sqlxDir = "${toString ../..}/crates/lib/.sqlx";
@@ -25,52 +26,89 @@ let
   };
 
   cargoArtifacts = craneLib.buildDepsOnly baseArgs;
-  commonArgs = baseArgs // { inherit cargoArtifacts; };
+  commonArgs = baseArgs // {
+    inherit cargoArtifacts;
+  };
 
-  cli = craneLib.buildPackage (commonArgs // {
-    pname = "spyland";
-    cargoExtraArgs = "-p spyland-cli";
-  });
-  daemon = craneLib.buildPackage (commonArgs // {
-    pname = "spylandd";
-    cargoExtraArgs = "-p spylandd";
-  });
-  core = craneLib.buildPackage (commonArgs // {
-    pname = "spyland-core";
-    cargoExtraArgs = "-p spyland-core";
-  });
-  lib = craneLib.buildPackage (commonArgs // {
-    pname = "spyland-lib";
-    cargoExtraArgs = "-p spyland-lib";
-  });
-  niri = craneLib.buildPackage (commonArgs // {
-    pname = "spyland-backend-niri";
-    cargoExtraArgs = "-p spyland-backend-niri";
-  });
+  cli = craneLib.buildPackage (
+    commonArgs
+    // {
+      pname = "spyland";
+      cargoExtraArgs = "-p spyland-cli";
+    }
+  );
+  daemon = craneLib.buildPackage (
+    commonArgs
+    // {
+      pname = "spylandd";
+      cargoExtraArgs = "-p spylandd";
+    }
+  );
+  core = craneLib.buildPackage (
+    commonArgs
+    // {
+      pname = "spyland-core";
+      cargoExtraArgs = "-p spyland-core";
+    }
+  );
+  lib = craneLib.buildPackage (
+    commonArgs
+    // {
+      pname = "spyland-lib";
+      cargoExtraArgs = "-p spyland-lib";
+    }
+  );
+  niri = craneLib.buildPackage (
+    commonArgs
+    // {
+      pname = "spyland-backend-niri";
+      cargoExtraArgs = "-p spyland-backend-niri";
+    }
+  );
 
   commonMeta = {
     meta = {
       homepage = "https://github.com/spyland-dev/spyland";
-      platforms = [ "x86_64-linux" "aarch64-linux" ];
+      platforms = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
       license = pkgs.lib.licenses.gpl3Plus;
     };
   };
 in
 {
-  packages = { inherit cli daemon core lib niri; };
+  packages = {
+    inherit
+      cli
+      daemon
+      core
+      lib
+      niri
+      ;
+  };
 
   checks = {
     fmt = craneLib.cargoFmt { inherit src; };
 
-    inherit cli daemon core lib niri;
+    inherit
+      cli
+      daemon
+      core
+      lib
+      niri
+      ;
 
     test = craneLib.cargoNextest commonArgs;
 
     doc = craneLib.cargoDoc commonArgs;
 
-    clippy = craneLib.cargoClippy (commonArgs // {
-      cargoClippyExtraArgs = "--all-targets --all-features -- -D warnings";
-    });
+    clippy = craneLib.cargoClippy (
+      commonArgs
+      // {
+        cargoClippyExtraArgs = "--all-targets --all-features -- -D warnings";
+      }
+    );
   };
 
   apps = {
