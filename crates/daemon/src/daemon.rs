@@ -266,6 +266,21 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
             Err(e) => e.desc().to_owned(),
         };
 
+        let smooth_shutdown = |registered: Option<bool>| {
+            if registered.is_some_and(|r| r /* == true */) {
+                let previous_value = authorized_connections.fetch_sub(1, Relaxed);
+
+                if previous_value == 1 {
+                    warn!("The last authorized connection ({pid}) closed. Sending idle event.");
+
+                    session_manager
+                        .lock()
+                        .unwrap()
+                        .handle_event(Event::Idle(true));
+                }
+            }
+        };
+
         loop {
             match conn.read().await {
                 Ok(request) => {
@@ -324,14 +339,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                     };
 
                     if let Err(err) = conn.send(response).await {
-                        if registered.is_some_and(|r| r /* == true */) {
-                            session_manager
-                                .lock()
-                                .unwrap()
-                                .handle_event(Event::Idle(true));
-
-                            authorized_connections.fetch_sub(1, Relaxed);
-                        }
+                        smooth_shutdown(registered);
 
                         return match err {
                             IpcError::IoOperationFailed { source } => {
@@ -361,7 +369,15 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                             // matching it requires serde_json types, which requires add unnecessary
                             // dependency
                             if source.is_eof() {
-                                debug!("Received EOF by {pid}. Assuming the connection is closed.");
+                                if registered.is_some_and(|r| r) {
+                                    info!(
+                                        "Received EOF by authorized connection ({pid}). The connection will be closed."
+                                    );
+                                } else {
+                                    debug!(
+                                        "Received EOF by {pid}. Assuming the connection is closed."
+                                    );
+                                }
                             } else if source.is_syntax() {
                                 warn!(
                                     "Received unvaild JSON by {pid}. The connection will be closed."
@@ -378,14 +394,8 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                         _ => unreachable!("Any other error should not be returned here"),
                     };
 
-                    if registered.is_some_and(|r| r /* == true */) {
-                        session_manager
-                            .lock()
-                            .unwrap()
-                            .handle_event(Event::Idle(true));
+                    smooth_shutdown(registered);
 
-                        authorized_connections.fetch_sub(1, Relaxed);
-                    }
                     return Ok(());
                 }
             }
