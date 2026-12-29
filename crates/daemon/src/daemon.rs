@@ -7,8 +7,13 @@
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU8, Ordering::Relaxed},
+    },
 };
+
+const IDENTIFIER: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"));
 
 use spyland_core::{
     Event,
@@ -19,13 +24,13 @@ use spyland_lib::{
     db::Database,
     ipc::{
         AsyncIpcConnection, AsyncIpcServer,
-        protocol::{self, Request as IpcRequest, Response as IpcResponse},
+        protocol::{self, Request as IpcRequest, Response as IpcResponse, ServerStatus},
     },
 };
 
 use anyhow::{Context, Result};
 use log::{debug, error, info, trace, warn};
-use tokio::{sync::watch, task::JoinSet};
+use tokio::{sync::watch, task::JoinSet, time::Instant};
 
 pub trait Ticker {
     async fn wait_for_tick(&mut self) -> Option<()>;
@@ -35,6 +40,7 @@ pub struct Daemon<C: Clock, T: Ticker> {
     session_manager: Arc<Mutex<SessionManager<C>>>,
     ticker: T,
     db: Database,
+    up_since: i64,
     server: AsyncIpcServer,
 }
 
@@ -46,6 +52,8 @@ impl<C: Clock, T: Ticker> Daemon<C, T> {
         config_path: PathBuf,
         clock: C,
     ) -> Result<Self> {
+        let up_since = clock.now();
+
         let mut sm = SessionManager::new(clock);
         let config_file = ConfigFile::new(config_path)?;
 
@@ -57,6 +65,7 @@ impl<C: Clock, T: Ticker> Daemon<C, T> {
             session_manager: Arc::new(Mutex::new(sm)),
             ticker,
             server,
+            up_since,
             db,
         })
     }
@@ -68,19 +77,24 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
             session_manager,
             ticker: ti,
             db,
+            up_since: up,
             server: sv,
         } = self;
 
         let mut tasks = JoinSet::new();
         let (shtd_tx, shtd_rx) = watch::channel(false);
 
-        let sm = session_manager.clone();
-        let sh = shtd_rx.clone();
-        tasks.spawn_local(async move { ("tick", Self::tick_handler(sm, ti, db, sh).await) });
+        let last_tick_ago = Arc::new(Mutex::new(None));
 
         let sm = session_manager.clone();
+        let sh = shtd_rx.clone();
+        let lt = last_tick_ago.clone();
+        tasks.spawn_local(async move { ("tick", Self::tick_handler(sm, ti, db, sh, lt).await) });
+
+        let sm = session_manager;
         let sh = shtd_rx;
-        tasks.spawn_local(async move { ("ipc", Self::ipc_server(sv, sm, sh).await) });
+        let lt = last_tick_ago;
+        tasks.spawn_local(async move { ("ipc", Self::ipc_server(sv, sm, sh, up, lt).await) });
 
         let mut first_error = None;
 
@@ -126,6 +140,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
         mut ticker: T,
         database: Database,
         mut shutdown: watch::Receiver<bool>,
+        last_tick_ago: Arc<Mutex<Option<Instant>>>,
     ) -> Result<()> {
         trace!("tick_handler()");
 
@@ -133,6 +148,8 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
             tokio::select! {
                 tick = ticker.wait_for_tick() => match tick {
                     Some(()) => {
+                        let tick_at = Instant::now();
+
                         let (response, session) = {
                             let mut sm = session_manager.lock().unwrap();
 
@@ -152,6 +169,8 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                             }
                             .context("Database operation failed")?;
                         }
+
+                        *last_tick_ago.lock().unwrap() = Some(tick_at);
                     },
                     None => return Ok(()),
                 },
@@ -167,9 +186,14 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
         server: AsyncIpcServer,
         session_manager: Arc<Mutex<SessionManager<C>>>,
         mut shutdown: watch::Receiver<bool>,
+        up_since: i64,
+        last_tick_ago: Arc<Mutex<Option<Instant>>>,
     ) -> Result<()> {
         use spyland_lib::ipc::IpcError;
         use std::io::ErrorKind;
+
+        let up_since = Arc::new(up_since);
+        let authorized_connections = Arc::new(AtomicU8::new(0));
 
         trace!("ipc_server()");
 
@@ -183,8 +207,12 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                     match connection {
                         Ok(conn) => {
                             let sm = session_manager.clone();
+                            let us = up_since.clone();
+                            let ac = authorized_connections.clone();
+                            let lt = last_tick_ago.clone();
+
                             cons.spawn_local(async move {
-                                Self::connection_handler(conn, sm).await
+                                Self::connection_handler(conn, sm, us, ac, lt).await
                             });
                         },
                         Err(IpcError::IoOperationFailed { source }) => match source.kind() {
@@ -208,7 +236,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                         Ok(Err(e)) => warn!("IPC connection failed: {e:#}"),
                         // Task panicked (most likely poisoned sm lock)
                         Err(e) => return Err(e).context("IPC connection task panicked"),
-                    }
+                    };
                 }
 
                 _ = shutdown.wait_for(|&stop| stop) => {
@@ -222,7 +250,11 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
     async fn connection_handler(
         mut conn: AsyncIpcConnection,
         session_manager: Arc<Mutex<SessionManager<C>>>,
+        up_since: Arc<i64>,
+        authorized_connections: Arc<AtomicU8>,
+        last_tick_ago: Arc<Mutex<Option<Instant>>>,
     ) -> Result<()> {
+        use spyland_lib::ipc::IpcError;
         use spyland_lib::ipc::protocol::ServerError;
 
         let mut registered: Option<bool> = None;
@@ -249,6 +281,7 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                                         "The '{backend_name}' ({pid}) backend is accepted! Protocol version: {protocol_version}"
                                     );
 
+                                    authorized_connections.fetch_add(1, Relaxed);
                                     registered = Some(true);
 
                                     IpcResponse::HandshakeSuccessful
@@ -278,15 +311,46 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                                 IpcResponse::Error(ServerError::UnregisteredClient)
                             }
                         }
+                        IpcRequest::Status => IpcResponse::Status(ServerStatus {
+                            up_since: *up_since.as_ref(),
+                            last_tick_ago: last_tick_ago
+                                .lock()
+                                .unwrap()
+                                .map(|i| (Instant::now() - i).as_millis().try_into().unwrap()),
+                            authorized_connections: authorized_connections.load(Relaxed),
+                            identifier: IDENTIFIER.to_owned(),
+                            protocol_version: protocol::VERSION,
+                        }),
                     };
 
-                    conn.send(response)
-                        .await
-                        .context("Failed to send response")?;
+                    if let Err(err) = conn.send(response).await {
+                        if registered.is_some_and(|r| r /* == true */) {
+                            session_manager
+                                .lock()
+                                .unwrap()
+                                .handle_event(Event::Idle(true));
+
+                            authorized_connections.fetch_sub(1, Relaxed);
+                        }
+
+                        return match err {
+                            IpcError::IoOperationFailed { source } => {
+                                warn!("I/O writing to {pid} failed: {source:#}");
+
+                                Ok(())
+                            }
+                            IpcError::SerdeJsonError { source } => {
+                                error!(
+                                    "Serialization for {pid} by serde_json failed. Assuming the program is broken!"
+                                );
+
+                                Err(source.into())
+                            }
+                            _ => unreachable!("Any other error should not be returned here."),
+                        };
+                    };
                 }
                 Err(err) => {
-                    use spyland_lib::ipc::IpcError;
-
                     match err {
                         IpcError::IoOperationFailed { source } => warn!(
                             "I/O reading from {pid} failed: {source:#}. The connection will be closed."
@@ -319,6 +383,8 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                             .lock()
                             .unwrap()
                             .handle_event(Event::Idle(true));
+
+                        authorized_connections.fetch_sub(1, Relaxed);
                     }
                     return Ok(());
                 }

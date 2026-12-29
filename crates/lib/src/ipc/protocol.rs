@@ -59,6 +59,9 @@ pub enum Request {
     /// You cannot use this request until you register as a backend, using [`Request::Handshake`].
     /// Otherwise you will be responded with [`ServerError::UnregisteredClient`].
     Event(spyland_core::Event),
+
+    /// Request the current status of the server.
+    Status,
 }
 
 /// Response from the server.
@@ -75,6 +78,9 @@ pub enum Response {
 
     /// An error happend.
     Error(ServerError),
+
+    /// The current state of the server and current connection.
+    Status(ServerStatus),
 }
 
 /// The server returns an error if something is wrong with the client or with the server itself.
@@ -86,6 +92,35 @@ pub enum ServerError {
     ReperformHandshake,
     /// The client has not performed the [handshake](Request::Handshake) required to send such [Request]s.
     UnregisteredClient,
+}
+
+/// The server's current status.
+///
+/// You can request it by using [`Request::Status`], which the server
+/// should respond with [`Response::Status`] containing this structure.
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+pub struct ServerStatus {
+    /// A Unix timestamp (in seconds) representing the time since the server started.
+    ///
+    /// Note that the spyland daemon actually returns the time at the moment of its own
+    /// initialization, rather than when it started.
+    pub up_since: i64,
+    /// The milliseconds of when the last tick occurred.
+    ///
+    /// It will be `None` if any tick has never happened yet. Every tick at this
+    /// moment should happen every 1 second.
+    pub last_tick_ago: Option<u64>,
+    /// The number of the current connected authorized connections.
+    ///
+    /// The authorized or registered connection means it sent [`Request::Handshake`] and returned
+    /// from the server agreement that is [`Response::HandshakeSuccessful`].
+    pub authorized_connections: u8,
+    /// The server identifier that contains its name and version.
+    ///
+    /// For the spyland's daemon, it should be like `spylandd 0.9.0`.
+    pub identifier: String,
+    /// The server's protocol version.
+    pub protocol_version: u32,
 }
 
 /// Low-level function, used to send `serializable` to `stream`.
