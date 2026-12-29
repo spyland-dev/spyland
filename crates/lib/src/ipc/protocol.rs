@@ -43,7 +43,10 @@ pub enum Request {
     /// A simple request that means checking the connection.
     Ping,
 
-    /// A connection request from the backend to the daemon.
+    /// A request to register the current connection as a backend.
+    ///
+    /// This request should only be used by backends when they connect to the server.
+    /// Handshake grants only one permission, which is sending [`Request::Event`].
     Handshake {
         /// Backend protocol version.
         protocol_version: u32,
@@ -52,6 +55,9 @@ pub enum Request {
     },
 
     /// An event received from the backend.
+    ///
+    /// You cannot use this request until you register as a backend, using [`Request::Handshake`].
+    /// Otherwise you will be responded with [`ServerError::UnregisteredClient`].
     Event(spyland_core::Event),
 }
 
