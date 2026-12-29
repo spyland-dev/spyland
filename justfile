@@ -6,11 +6,11 @@ fmt:
 
 [working-directory: invocation_directory()]
 build:
-    cargo build --quiet
+    cargo build --quiet --all-features
 
 [working-directory: invocation_directory()]
 test:
-    cargo nextest run --no-tests pass
+    cargo nextest run --no-tests pass --all-features
 
 [working-directory: invocation_directory()]
 clippy:

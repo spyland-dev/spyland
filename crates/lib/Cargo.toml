@@ -8,7 +8,7 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/spyland-dev/spyland"
 
 [features]
-default = ["db", "ipc", "path", "config"]
+default = ["db", "ipc", "path"]
 db = ["dep:sqlx", "dep:spyland-core"]
 ipc = ["dep:serde", "dep:serde_json", "dep:spyland-core"]
 async-ipc = ["ipc", "dep:tokio"]
@@ -27,3 +27,7 @@ tokio = { version = "1.54.1", features = ["net", "io-util"], optional = true }
 [dev-dependencies]
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["rt", "macros", "rt-multi-thread"] }
+
+[[test]]
+name = "config"
+required-features = ["config"]
