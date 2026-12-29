@@ -1610,6 +1610,7 @@ dependencies = [
  "serde",
  "spyland-core",
  "spyland-lib",
+ "sqlx",
  "time",
  "tokio",
  "toml",

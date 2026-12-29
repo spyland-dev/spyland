@@ -70,6 +70,21 @@ enum Command {
         #[arg(short, long)]
         brief: bool,
     },
+
+    /// Convert your old database format to the new one.
+    ///
+    /// By default, with the automatic backup.
+    Migrate {
+        /// Disables backup completely. Use at your own risk!
+        #[arg(long)]
+        no_backup: bool,
+
+        /// Specifies backup path.
+        ///
+        /// Defaults to the directory with your database.
+        #[arg(short = 'p', long)]
+        backup_path: Option<std::path::PathBuf>,
+    },
 }
 
 use anyhow::Result;
@@ -81,6 +96,7 @@ mod config;
 mod utils;
 use crate::{
     commands::{
+        db,
         overview::{TimeDivision, divide_time},
         status::{self, fetch_status},
         timeline::load_sessions,
@@ -221,6 +237,16 @@ async fn main() -> Result<()> {
                 status::status_brief(fetch_status().await?, config.theme);
             }
             Ok(())
+        }
+        Command::Migrate {
+            no_backup,
+            backup_path,
+        } => {
+            if no_backup && backup_path.is_some() {
+                anyhow::bail!("--backup-path specified with the --no-backup");
+            }
+
+            db::migrate(!no_backup, backup_path).await
         }
     }
 }

@@ -14,6 +14,7 @@ iocraft = { version = "0.9.3", features = ["serde"] }
 serde = "1.0.228"
 spyland-core = { path = "../core" }
 spyland-lib = { path = "../lib", features = ["async-ipc"] }
+sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio"] }
 time = { version = "0.3.47", features = ["formatting", "local-offset", "macros", "parsing"] }
 tokio = { version = "1.52.1", features = ["macros", "rt", "rt-multi-thread"] }
 toml = "1.1.2"

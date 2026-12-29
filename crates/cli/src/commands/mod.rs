@@ -5,6 +5,7 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+pub mod db;
 pub mod overview;
 pub mod status;
 pub mod timeline;
