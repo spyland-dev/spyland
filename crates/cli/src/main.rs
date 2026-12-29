@@ -66,7 +66,9 @@ enum Command {
         #[arg(short = 'd', long = "division", default_value = TimeDivision::Daily)]
         time_division: TimeDivision,
     },
+    /// Shows current status of the database and the daemon.
     Status {
+        /// Simplifies the style and output.
         #[arg(short, long)]
         brief: bool,
     },
