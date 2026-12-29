@@ -87,7 +87,7 @@ just check
 
 ## Запуск и установка
 
-Для запуска бинарного крейта, используйте `cargo run -p spyland` (для CLI) и
+Для запуска бинарного крейта, используйте `cargo run -p spyland-cli` (для CLI) и
 `cargo run -p spylandd` (для Unix-демона). Для локальной установки используйте
 `cargo install --path crates/cli` (для CLI) и
 `cargo install --path crates/daemon` (для Unix-демона).

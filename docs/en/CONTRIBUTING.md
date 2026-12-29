@@ -88,7 +88,7 @@ for example:`just fmt`, `just test`, `just doc`.
 
 ## Running and Installing
 
-To run a binary crate, use `cargo run -p spyland` (for the CLI) and
+To run a binary crate, use `cargo run -p spyland-cli` (for the CLI) and
 `cargo run -p spylandd` (for the Unix daemon). For local installation, use
 `cargo install --path crates/cli` (for the CLI) and
 `cargo install --path crates/daemon` (for the Unix daemon).
