@@ -28,7 +28,7 @@ pub struct Alias {
     pub app_ids: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Config {
     pub theme: Theme,
@@ -75,15 +75,6 @@ impl Default for Theme {
             status_warning: Color::Yellow,
             status_additional_message: Color::DarkBlue,
             status_unreachable: Color::DarkGrey,
-        }
-    }
-}
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            theme: Theme::default(),
-            groups: Vec::new(),
-            aliases: Vec::new(),
         }
     }
 }
