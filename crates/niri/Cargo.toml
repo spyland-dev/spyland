@@ -1,6 +1,6 @@
 [package]
 name = "spyland-backend-niri"
-version = "1.0.0"
+version.workspace = true
 edition = "2024"
 
 [dependencies]

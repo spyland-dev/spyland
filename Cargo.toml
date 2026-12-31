@@ -4,4 +4,4 @@ members = ["crates/cli", "crates/core", "crates/daemon", "crates/lib", "crates/n
 metadata.crane.name = "spyland"
 
 [workspace.package]
-version = "0.8.0"
+version = "0.9.0"

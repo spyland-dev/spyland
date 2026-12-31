@@ -1588,7 +1588,7 @@ dependencies = [
 
 [[package]]
 name = "spyland-backend-niri"
-version = "1.0.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -1602,7 +1602,7 @@ dependencies = [
 
 [[package]]
 name = "spyland-cli"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1618,14 +1618,14 @@ dependencies = [
 
 [[package]]
 name = "spyland-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "spyland-lib"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1639,7 +1639,7 @@ dependencies = [
 
 [[package]]
 name = "spylandd"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "clap",
