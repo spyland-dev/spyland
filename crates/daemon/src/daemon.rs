@@ -380,11 +380,11 @@ impl<C: Clock + Send + 'static, T: Ticker + Send + 'static> Daemon<C, T> {
                                 }
                             } else if source.is_syntax() {
                                 warn!(
-                                    "Received unvaild JSON by {pid}. The connection will be closed."
+                                    "Received invalid JSON by {pid}. The connection will be closed."
                                 );
                             } else if source.is_data() {
                                 warn!(
-                                    "Serialization of received by {pid} JSON failed. The connection will be closed."
+                                    "Serialization received by {pid} JSON failed. The connection will be closed."
                                 );
                             } else {
                                 unreachable!("serde_json should not return I/O errors");
