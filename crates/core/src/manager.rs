@@ -5,7 +5,11 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-//! [SessionManager] and everything related to it here.
+//! This is a module that contains the core logic of session generation.
+//!
+//! The main type of this module is the [SessionManager]. Using abstracted [Clock] and provided
+//! [Event]s from the backend, it manages to create sessions. You can control its behavior
+//! using the [`Configuration`] structure.
 
 use crate::{Event, Session, State};
 
@@ -46,14 +50,30 @@ use crate::{Event, Session, State};
 /// }
 /// ```
 pub trait Clock {
-    /// Returns the current time.
-    ///
-    /// Should return time as a UNIX timestamp (seconds since epoch),
-    /// but it depends on the [Clock] implementation.
+    /// Returns the current time as an UNIX timestamp.
     fn now(&self) -> i64;
 }
 
-/// Structure that handles [Event]s and manages [Session]s.
+/// The structure that is based on received [Event]s builds a [Session] sequence.
+///
+/// # Example
+///
+/// ```no_run
+/// use spyland_core::manager::SessionManager;
+/// use spyland_core::Event;
+/// # struct Clock;
+/// # impl spyland_core::manager::Clock for Clock {
+/// #     fn now(&self) -> i64 { 0 }
+/// # }
+/// # let clock = Clock {};
+///
+/// let mut manager = SessionManager::new(clock);
+///
+/// manager.handle_event(Event::Idle(true));
+///
+/// manager.flush();
+/// let sessions = manager.sessions();
+/// ```
 pub struct SessionManager<C: Clock> {
     current: Option<Session>,
     workspace: Option<i32>,
@@ -64,17 +84,19 @@ pub struct SessionManager<C: Clock> {
     config: Configuration,
 }
 
-/// The [SessionManager] response.
+/// Result of the work performed by [SessionManager].
 ///
-/// It indicates what happens after [handling](SessionManager::handle_event) the [event](Event).
+/// It indicates what and how the function did. If you want more detail on which response
+/// sent in which case, see [event handling](SessionManager::handle_event) documentation.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Debug, PartialEq)]
 pub enum Response {
     /// The event was successfully processed with no additional information.
     Handled,
-    /// The event was ignored, because something went wrong.
+    /// The event was ignored because there is nothing to do with this request.
     ///
-    /// For more information about the error, see documentation for the function.
+    /// This can happen when the request has already been processed
+    /// or contradicts with the [Configuration].
     Ignored,
 
     /// The session was created.
@@ -82,7 +104,7 @@ pub enum Response {
     /// <div class="warning">
     ///
     /// If you want access to the session that was just created,
-    /// don't forget to call [SessionManager::flush].
+    /// don't forget to call [flush](SessionManager::flush).
     ///
     /// </div>
     SessionCreated,
@@ -92,8 +114,9 @@ pub enum Response {
     /// - `false` --- the current idle session was ended, and the last session was restored.
     SessionIdled(bool),
 
-    /// The current session saves to the internal session vector.
-    /// For more information, see [SessionManager::flush].
+    /// The current session saved to the internal session vector.
+    ///
+    /// For more information, see [flushing](SessionManager::flush).
     Flushed {
         /// Determines if the manager merged the last session and the current session.
         merged: bool,
@@ -106,24 +129,24 @@ pub enum Response {
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(default))]
 pub struct Configuration {
-    /// Interval of automatic flushes.
+    /// Interval in UNIX timestamp (see [Clock]) of automatic [flushes].
     ///
-    /// See about [time abstraction](Clock) and [flushing](SessionManager::flush).
+    /// [flushes]: SessionManager::flush
     pub flush_interval: i64,
     /// The list of ignored applications.
     ///
-    /// [SessionManager] will ignore applications from this list.
+    /// The manager will ignore applications from this list.
     pub ignored_applications: Vec<String>,
-    /// When the ignored application is focused, the [SessionManager] should either
-    /// just set the [idle state](State::Idle) or create a blank in the history.
+    /// Defines manager behavior upon encountering an [ignored application].
     ///
-    /// See [Self::ignored_applications].
+    /// If it is `true`, then it will create an idle session.
+    /// If `false`, then do nothing, resulting in a blank.
+    ///
+    /// [ignored application]: Self::ignored_applications
     pub ignore_application_idle_behavior: bool,
     /// Minimal session duration.
     ///
     /// [Session]s that have less or equal duration than this value will be filtered out.
-    ///
-    /// See [time abstraction](Clock).
     pub min_session_duration: i64,
 }
 
@@ -155,7 +178,7 @@ impl<C: Clock> SessionManager<C> {
         }
     }
 
-    /// Handles the [Event].
+    /// Handles the given [Event], which may result in a session generation.
     ///
     /// # Arguments
     /// - `event` --- an event to handle
@@ -329,7 +352,7 @@ impl<C: Clock> SessionManager<C> {
         &self.config
     }
 
-    /// Sets the current [Configuration] of the manager with an argument `config`.
+    /// Sets the current [Configuration] of the manager.
     pub fn set_config(&mut self, config: Configuration) {
         self.config = config;
     }
@@ -339,30 +362,6 @@ impl<C: Clock> SessionManager<C> {
     /// This returns a reference to the internal vector of persisted sessions.
     /// To ensure all current activity is included, call [Self::flush]
     /// before this method (unless an automatic flush has just occurred on [Event::Tick]).
-    ///
-    /// <div class="warning">
-    ///
-    /// The returned vector only includes sessions that have been flushed.
-    /// The currently active session (stored in the manager's internal state)
-    /// is not included until [Self::flush] is called.
-    ///
-    /// </div>
-    ///
-    /// # Example
-    /// ```
-    /// use spyland_core::manager::{SessionManager, Clock};
-    ///
-    /// struct MockClock { time: i64 }
-    /// impl Clock for MockClock {
-    ///     fn now(&self) -> i64 { self.time }
-    /// }
-    ///
-    /// let mut manager = SessionManager::new(MockClock { time: 0 });
-    /// manager.flush();
-    ///
-    /// let sessions = manager.sessions();
-    /// assert!(sessions.len() >= 0);
-    /// ```
     pub fn sessions(&self) -> &Vec<Session> {
         &self.sessions
     }

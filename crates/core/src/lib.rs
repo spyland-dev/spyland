@@ -5,10 +5,13 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-//! Session tracking engine.
+//! Screen-time tracking abstractions for the spyland project.
 //!
-//! Abstraction for tracking screen time, [events](Event), [sessions](Session),
-//! and [user states](State).
+//! There are two types: [`State`] and [`Session`]. [`State`] represents what the user is doing,
+//! while [`Session`] represents when the user did it. Those two types are basically what you need.
+//!
+//! Because this crate exclusively focuses on its own data types,
+//! it does not include [`Result`] and (primarily) ensures panic safety.
 
 #![deny(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
@@ -17,48 +20,41 @@ pub mod analytics;
 
 pub mod manager;
 
-/// Abstraction of user sessions.
+/// User state with its time.
 ///
-/// A simple data structure representing a continuous period of user activity.
-/// It contains start and end times and the user's state during this period.
+/// [`State`] tells what the user did; this structure adds time to it,
+/// which constitutes an user session. The time format should be a Unix timestamp in seconds.
 #[derive(Clone)]
 pub struct Session {
-    /// Session start time (UNIX timestamp in seconds).
-    ///
-    /// The exact format depends on the [Clock](manager::Clock) implementation.
+    /// Session start time.
     pub start: i64,
 
-    /// Session end time (UNIX timestamp in seconds).
-    ///
-    /// The exact format depends on the [Clock](manager::Clock) implementation.
+    /// Session end time.
     pub end: i64,
 
-    /// User state during this session.
+    /// User state during this time.
     pub state: State,
 }
 
 /// User state abstraction.
 ///
-/// Represents what the user is currently doing or their activity status.
-/// Used within [Session] to describe the context of screen time.
+/// Represents what the user did. Used within [Session] to
+/// describe the context of screen time.
 #[derive(Debug, PartialEq, Clone, Eq, Hash, Default)]
 pub enum State {
     /// Active state: user is focused on an application window.
-    ///
-    /// The application ID indicates which app is in focus.
     Active {
         /// The ID of the application that is currently focused.
         app_id: String,
-        /// Workspace number where the window is focused (compositor-specific).
+        /// Workspace number where the window is focused (backend-specific).
         ///
-        /// May be `None` if the compositor does not support workspaces.
+        /// May be `None` if the backend does not support workspaces.
         workspace: Option<i32>,
-        // TODO: ACTIVITIES
     },
     /// Idle state: user is not interacting with any application.
     ///
-    /// This typically occurs when the screensaver activates or a window loses focus
-    /// without another window gaining it.
+    /// This typically occurs when no window is currently in focus or any
+    /// other behavior that the backend classifies as an idle state.
     #[default]
     Idle,
 }
