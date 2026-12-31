@@ -6,8 +6,9 @@
  */
 
 //! Module `config` is a small utility module to comfortably manage multiple sections in one main
-//! spyland configuration file. Use this module if you build an official spyland software or
-//! a compositor backend.
+//! spyland configuration file.
+//!
+//! Use this module if you build an official spyland software or a compositor backend.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
