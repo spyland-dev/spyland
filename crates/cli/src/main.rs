@@ -201,18 +201,26 @@ async fn main() -> Result<()> {
                     Date::from_iso_week_date(target.year(), target.iso_week(), Weekday::Monday)?,
                     Date::from_iso_week_date(target.year(), target.iso_week(), Weekday::Sunday)?,
                 ),
-                TimeDivision::Weekly => (
-                    target.replace_day(1)?,
+                TimeDivision::Weekly => (target.replace_day(1)?, {
+                    let year = if target.month() == Month::December {
+                        target.year() + 1
+                    } else {
+                        target.year()
+                    };
+                    let month = target.month().next();
+
                     // The last day of the current month.
-                    Date::from_calendar_date(target.year(), target.month().next(), 1)?
+                    Date::from_calendar_date(year, month, 1)?
                         .previous_day()
-                        .unwrap(),
-                ),
+                        .unwrap()
+                }),
                 TimeDivision::Monthly => (
                     Date::from_calendar_date(target.year(), Month::January, 1)?,
                     target,
                 ),
             };
+
+            assert!(to > from);
 
             let from = from
                 .with_time(Time::MIDNIGHT)
