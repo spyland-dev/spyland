@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 use spyland_lib::{
     db::schema::{self, SchemaVersion},
+    ipc::IpcClient,
     path,
 };
 use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
@@ -17,6 +18,13 @@ use time::{OffsetDateTime, format_description};
 
 pub async fn migrate(do_backup: bool, backup_path: Option<PathBuf>) -> Result<()> {
     println!("Initializating migration");
+
+    println!("Check daemon");
+    let ping = IpcClient::open_default().and_then(|mut c| c.ping());
+
+    if let Ok(true) = ping {
+        bail!("Daemon running right now");
+    }
 
     let path = path::get_database_path()?;
 
