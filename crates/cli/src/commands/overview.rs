@@ -57,6 +57,37 @@ impl TimeDivision {
             }
         }
     }
+
+    pub fn evaluate_date_bounds(&self, target: Date) -> Result<(Date, Date)> {
+        let result = match self {
+            TimeDivision::Daily => {
+                let days_from_monday = target.weekday().number_days_from_monday() as i64;
+                let monday = target - Duration::days(days_from_monday);
+                let saturday = monday + Duration::days(6);
+
+                (monday, saturday)
+            }
+            TimeDivision::Weekly => (target.replace_day(1)?, {
+                let year = if target.month() == Month::December {
+                    target.year() + 1
+                } else {
+                    target.year()
+                };
+                let month = target.month().next();
+
+                // The last day of the current month.
+                Date::from_calendar_date(year, month, 1)?
+                    .previous_day()
+                    .unwrap()
+            }),
+            TimeDivision::Monthly => (
+                Date::from_calendar_date(target.year(), Month::January, 1)?,
+                target,
+            ),
+        };
+
+        Ok(result)
+    }
 }
 
 impl std::str::FromStr for TimeDivision {
