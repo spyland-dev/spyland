@@ -99,10 +99,10 @@ mod utils;
 use crate::{
     commands::{
         db,
-        overview::{TimeDivision, divide_time},
+        overview::{self, TimeDivision, divide_time},
         status::{self, fetch_status},
-        timeline::load_sessions,
-        timestats::load_time_data,
+        timeline::{self, load_sessions},
+        timestats::{self, load_time_data},
     },
     config::*,
     utils::*,
@@ -152,7 +152,7 @@ async fn main() -> Result<()> {
             workspace,
         } => {
             let (from, to) = resolve_range(from, to, 1)?;
-            commands::timeline::timeline(
+            timeline::timeline(
                 load_sessions(from, to, limit, config.aliases).await?,
                 workspace,
                 config.theme,
@@ -166,7 +166,7 @@ async fn main() -> Result<()> {
             workspace,
         } => {
             let (from, to) = resolve_range(from, to, 7)?;
-            commands::timestats::time(
+            timestats::time(
                 from,
                 to,
                 load_time_data(
@@ -196,7 +196,10 @@ async fn main() -> Result<()> {
 
             let (from, to) = time_division.evaluate_date_bounds(target)?;
 
-            debug_assert!(to >= from, "End ({to}) must not be earlier than start ({from})");
+            debug_assert!(
+                to >= from,
+                "End ({to}) must not be earlier than start ({from})"
+            );
 
             let from = from
                 .with_time(Time::MIDNIGHT)
@@ -207,7 +210,7 @@ async fn main() -> Result<()> {
                 .assume_offset(offset)
                 .unix_timestamp();
 
-            commands::overview::overview(
+            overview::overview(
                 from,
                 to,
                 load_time_data(from, to, false, true, false, config.groups, config.aliases).await?,
