@@ -187,7 +187,7 @@ async fn main() -> Result<()> {
             date,
             time_division,
         } => {
-            use time::{Date, Month, Weekday};
+            use time::{Date, Month, Duration};
 
             let target = match date {
                 Some(d) => OffsetDateTime::from_unix_timestamp(parse_flexible_time(d, offset)?)?,
@@ -197,10 +197,13 @@ async fn main() -> Result<()> {
             .date();
 
             let (from, to) = match time_division {
-                TimeDivision::Daily => (
-                    Date::from_iso_week_date(target.year(), target.iso_week(), Weekday::Monday)?,
-                    Date::from_iso_week_date(target.year(), target.iso_week(), Weekday::Sunday)?,
-                ),
+                TimeDivision::Daily => {
+                    let days_from_monday = target.weekday().number_days_from_monday() as i64;
+                    let monday = target - Duration::days(days_from_monday);
+                    let saturday = monday + Duration::days(6);
+
+                    (monday, saturday)
+                }
                 TimeDivision::Weekly => (target.replace_day(1)?, {
                     let year = if target.month() == Month::December {
                         target.year() + 1
@@ -220,7 +223,7 @@ async fn main() -> Result<()> {
                 ),
             };
 
-            assert!(to > from);
+            assert!(to >= from, "End ({to}) must not be earlier than start ({from})");
 
             let from = from
                 .with_time(Time::MIDNIGHT)
