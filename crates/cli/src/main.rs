@@ -91,7 +91,7 @@ enum Command {
 
 use anyhow::Result;
 use spyland_lib::config::ConfigFile;
-use time::{OffsetDateTime, Time, UtcOffset, macros::time};
+use time::{OffsetDateTime, Time, UtcOffset};
 
 mod commands;
 mod config;
@@ -137,7 +137,7 @@ async fn main() -> Result<()> {
             .transpose()?
             .unwrap_or_else(|| {
                 today
-                    .with_time(time!(23:59:59))
+                    .with_time(Time::MAX)
                     .assume_offset(offset)
                     .unix_timestamp()
             });
@@ -230,7 +230,7 @@ async fn main() -> Result<()> {
                 .assume_offset(offset)
                 .unix_timestamp();
             let to = to
-                .with_time(time!(23:59:59))
+                .with_time(Time::MAX)
                 .assume_offset(offset)
                 .unix_timestamp();
 
